@@ -216,6 +216,15 @@ class ScanOrchestrator:
                 report.iocs.append(ioc.to_dict())
                 existing_iocs.add(key)
 
+        existing_artifacts = {
+            item["relative_path"] for item in report.attachments
+        }
+        for artifact in section.artifacts:
+            if artifact.relative_path not in existing_artifacts:
+                report.attachments.append(artifact.to_metadata())
+                report.artifact_payloads.append(artifact)
+                existing_artifacts.add(artifact.relative_path)
+
         if section.status == "error":
             report.errors.append({
                 "section_id": section.section_id,

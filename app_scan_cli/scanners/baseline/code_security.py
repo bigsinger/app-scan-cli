@@ -204,15 +204,4 @@ class CodeSecurityScanner(BaseScanner):
 
     @staticmethod
     def _snippet(value: str) -> str:
-        compact = " ".join(value.split())[:240]
-        return re.sub(
-            r"(?i)((?:api[_-]?key|secret|password|token|crypto_?key|aes_?key|iv|salt)"
-            r"\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]{8,})",
-            lambda match: (
-                match.group(1)
-                + match.group(2)[:4]
-                + "****"
-                + match.group(2)[-4:]
-            ),
-            compact,
-        )
+        return " ".join(value.split())

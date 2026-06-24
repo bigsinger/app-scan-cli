@@ -70,8 +70,20 @@ tr:last-child td{border-bottom:none}
 .note{padding:12px;background:var(--panel3);border:1px solid var(--border);border-radius:6px;font-size:12.5px;color:var(--muted);margin-top:10px}
 .warnnote{border-color:rgba(255,138,61,.25);background:rgba(255,138,61,.06)}
 .file-tree{font-family:"SF Mono","Fira Code",monospace;font-size:12px;line-height:1.7;margin-top:8px}
-.file-tree .dir{color:var(--info)}.file-tree .file{color:var(--text-dim)}
-.file-tree .indent{padding-left:20px}
+.file-tree details{margin-left:16px}.file-tree>.tree-node{margin-left:0}
+.file-tree summary{cursor:pointer;color:var(--info);list-style:none;padding:2px 4px;border-radius:4px}
+.file-tree summary:hover{background:rgba(79,179,255,.08)}
+.file-tree summary::-webkit-details-marker{display:none}
+.file-tree summary::before{content:"▸";display:inline-block;width:15px;color:var(--muted)}
+.file-tree details[open]>summary::before{content:"▾"}
+.file-tree .tree-file{display:flex;gap:8px;align-items:flex-start;margin-left:31px;padding:2px 4px;color:var(--text)}
+.file-tree .tree-path{word-break:break-all}.file-tree .tree-size{margin-left:auto;white-space:nowrap;color:var(--muted)}
+.file-tree .tree-omitted{margin-left:31px;color:var(--high);padding:2px 4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 8px}
+.tab-button{border:1px solid var(--border);background:var(--panel3);color:var(--muted);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+.tab-button:hover,.tab-button.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,170,.08)}
+.tab-panel[hidden]{display:none}
+.attachment-link{color:var(--link);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
 .finding{border:1px solid var(--border);border-radius:6px;margin:8px 0;padding:12px;background:var(--panel3)}
 .finding.critical{border-color:rgba(255,77,109,.35)}
 .finding.high{border-color:rgba(255,138,61,.35)}
@@ -98,6 +110,27 @@ tr:last-child td{border-bottom:none}
 </style>
 </head>
 <body>
+{% macro render_file_nodes(nodes) -%}
+{% for node in nodes %}
+{% if node.type == 'directory' %}
+  <details class="tree-node" {% if node.expanded %}open{% endif %}>
+    <summary>📁 <span class="tree-path">{{ node.name }}/</span> <span class="muted">{{ node.child_count }} 项</span></summary>
+    {{ render_file_nodes(node.children) }}
+{% if node.omitted_count %}
+    <div class="tree-omitted">… 本层另有 {{ node.omitted_count }} 项，请查看完整文件清单附件</div>
+{% endif %}
+{% if node.depth_limited %}
+    <div class="tree-omitted">… 已达到安全展示深度上限</div>
+{% endif %}
+{% if node.collapsed_to_attachment %}
+    <div class="tree-omitted">该目录未内嵌展开，请查看完整文件清单附件</div>
+{% endif %}
+  </details>
+{% else %}
+  <div class="tree-file"><span>📄</span><span class="tree-path">{{ node.name }}</span><span class="tree-size">{{ node.size }} B</span></div>
+{% endif %}
+{% endfor %}
+{%- endmacro %}
 <div class="layout">
 <aside class="sidebar">
   <div class="brand">🔍 app-scan-cli {{ report.meta.tool_version }}</div>
@@ -165,7 +198,7 @@ tr:last-child td{border-bottom:none}
     <span>📦 包名：<strong class="mono">{{ basic.get('package_name', '—') }}</strong></span>
     <span>🔖 版本：<strong>{{ basic.get('version_name', '—') }}({{ basic.get('version_code', '—') }})</strong></span>
     <span>📏 大小：<strong>{{ (report.target.file_size / 1048576)|round(1) }} MB</strong></span>
-    <span>🧬 SHA256：<strong class="mono">{{ (report.target.file_hash.sha256 or '—')[:16] }}...</strong></span>
+    <span>🧬 SHA256：<strong class="mono">{{ report.target.file_hash.sha256 or '—' }}</strong></span>
     <span>📅 时间：<strong>{{ report.meta.scan_time }}</strong></span>
     <span>🆔 Scan ID：<strong class="mono">{{ report.meta.scan_id }}</strong></span>
   </div>
@@ -337,7 +370,7 @@ tr:last-child td{border-bottom:none}
 {% if items %}
     <div class="subsection"><h3>2.5.{{ loop.index }} {{ label }} / Deep Link</h3>
     <table><tr><th>名称</th><th>导出</th><th>Intent / Scheme</th><th>风险</th></tr>
-{% for item in items[:8] %}
+{% for item in items[:100] %}
       <tr>
         <td class="mono">{{ item.name }}</td>
         <td>{% if item.exported == 'true' %}<span class="sev medium">true</span>{% else %}<span class="sev low">false</span>{% endif %}</td>
@@ -346,6 +379,7 @@ tr:last-child td{border-bottom:none}
       </tr>
 {% endfor %}
     </table></div>
+{% if items|length > 100 %}<div class="note">当前显示前 100 项，完整组件数据请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
 {% endif %}
 {% endfor %}
   </div>
@@ -362,11 +396,9 @@ tr:last-child td{border-bottom:none}
       <div class="mini"><div class="n">{{ file_data.get('so_count', 0) }}</div><div class="l">SO</div></div>
       <div class="mini"><div class="n" style="color:var(--high)">{{ file_data.get('script_config_count', 0) }}</div><div class="l">脚本/配置</div></div>
     </div>
-    <div class="file-tree" style="margin-top:14px">
-{% for dir, count in file_data.get('dir_summary', {}).items() %}
-      <div><span class="dir">📁 {{ dir }}/</span> <span class="muted">{{ count }} files</span></div>
-{% endfor %}
-    </div>
+    <div class="note">目录与文件已分开展示；<code>assets/</code>、<code>lib/</code> 默认全部展开。每个目录层级最多渲染 {{ file_data.get('tree_max_children', 100) }} 项，避免恶意 APK 导致报告失控。</div>
+    <div class="file-tree">{{ render_file_nodes(file_data.get('file_tree', [])) }}</div>
+    <div class="note">📎 <a class="attachment-link" href="{{ file_data.get('manifest_attachment', 'attachments/file-manifest.json') }}">查看完整文件清单附件</a></div>
   </div>
 </section>
 
@@ -382,7 +414,7 @@ tr:last-child td{border-bottom:none}
     </div>
     <table style="margin-top:10px">
       <tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>证据</th></tr>
-{% for item in sdk_items[:20] %}
+{% for item in sdk_items[:100] %}
       <tr>
         <td>{{ item.label }}</td>
         <td>{% set cat = item.category %}{% if cat == '支付' %}<span class="pill orange">💰 {{ cat }}</span>{% elif cat == '推送' %}<span class="pill blue">📬 {{ cat }}</span>{% elif cat == '广告' %}<span class="pill red">📢 {{ cat }}</span>{% elif cat == '框架' %}<span class="pill green">⚡ {{ cat }}</span>{% elif cat == '安全' %}<span class="pill purple">🛡️ {{ cat }}</span>{% else %}<span class="chip">{{ cat }}</span>{% endif %}</td>
@@ -391,6 +423,7 @@ tr:last-child td{border-bottom:none}
       </tr>
 {% endfor %}
     </table>
+{% if sdk_items|length > 100 %}<div class="note">当前显示前 100 项，完整 SDK 数据请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
   </div>
 </section>
 
@@ -422,36 +455,43 @@ tr:last-child td{border-bottom:none}
       <div class="mini"><div class="n">{{ net.get('domain_count', 0) }}</div><div class="l">域名</div></div>
       <div class="mini"><div class="n">{{ net.get('ip_count', 0) }}</div><div class="l">IP 地址</div></div>
       <div class="mini"><div class="n">{{ net.get('url_count', 0) }}</div><div class="l">URL</div></div>
-      <div class="mini"><div class="n" style="color:var(--high)">{{ net.get('http_count', 0) }}</div><div class="l">HTTP/内网</div></div>
+      <div class="mini"><div class="n" style="color:var(--high)">{{ net.get('http_count', 0) + net.get('intranet_count', 0) }}</div><div class="l">HTTP/内网</div></div>
     </div>
-    <table style="margin-top:12px">
-      <tr><th>值</th><th>类型</th><th>来源</th><th>说明</th></tr>
-{% for item in net.get('items', [])[:15] %}
-      <tr>
-        <td class="mono" style="font-size:12px">{{ item.value[:60] }}{% if item.value|length > 60 %}…{% endif %}</td>
-        <td>{% if item.type == 'domain' %}<span class="chip">🌐 域名</span>{% elif item.type == 'ip' %}<span class="chip">📟 IP</span>{% else %}<span class="chip">🔗 URL</span>{% endif %}</td>
-        <td style="color:var(--muted);font-size:12px">{{ item.source }}</td>
-        <td>{% if item.category == 'HTTP' %}<span class="sev medium">HTTP</span>{% elif item.category == '内网' %}<span class="sev high">内网</span>{% elif item.category == 'SDK' %}<span class="chip green">SDK</span>{% elif item.category == '调试' %}<span class="sev medium">调试</span>{% else %}<span style="color:var(--muted)">{{ item.type }}</span>{% endif %}</td>
-      </tr>
-{% endfor %}
-    </table>
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-{% if net.get('domains') %}
-      <span class="chip">🌐 域名: {{ net.domains|length }}</span>
-{% endif %}
-{% if net.get('public_ips') %}
-      <span class="chip">📟 公网 IP: {{ net.public_ips|length }}</span>
-{% endif %}
-{% if net.get('intranet_ips') %}
-      <span class="chip red">🏠 内网 IP: {{ net.intranet_ips|length }}</span>
-{% endif %}
-{% if net.get('urls') %}
-      <span class="chip">🔗 URL: {{ net.urls|length }}</span>
-{% endif %}
-{% if net.get('http_urls') %}
-      <span class="chip orange">⚠️ HTTP: {{ net.http_urls|length }}</span>
-{% endif %}
+    <div class="tabs" role="tablist" aria-label="网络资产分类">
+      <button class="tab-button active" data-tab-group="network" data-tab-target="network-domains">域名 ({{ net.get('domain_count', 0) }})</button>
+      <button class="tab-button" data-tab-group="network" data-tab-target="network-ips">IP 地址 ({{ net.get('ip_count', 0) }})</button>
+      <button class="tab-button" data-tab-group="network" data-tab-target="network-urls">URL ({{ net.get('url_count', 0) }})</button>
+      <button class="tab-button" data-tab-group="network" data-tab-target="network-concerns">HTTP / 内网 ({{ net.get('http_count', 0) + net.get('intranet_count', 0) }})</button>
     </div>
+    <div class="tab-panel" id="network-domains">
+      <table><tr><th>域名</th><th>来源</th><th>分类</th></tr>
+{% for item in net.get('domain_items', [])[:100] %}
+        <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="chip">{{ item.category }}</span></td></tr>
+{% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到有效域名</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="tab-panel" id="network-ips" hidden>
+      <table><tr><th>IP 地址</th><th>来源</th><th>分类</th></tr>
+{% for item in net.get('ip_items', [])[:100] %}
+        <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="sev {{ 'high' if item.category == '内网' else 'info' }}">{{ item.category }}</span></td></tr>
+{% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 IP 地址</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="tab-panel" id="network-urls" hidden>
+      <table><tr><th>URL</th><th>来源</th><th>协议</th></tr>
+{% for item in net.get('url_items', [])[:100] %}
+        <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="sev {{ 'medium' if item.category == 'HTTP' else 'info' }}">{{ item.category }}</span></td></tr>
+{% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 URL</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="tab-panel" id="network-concerns" hidden>
+      <table><tr><th>值</th><th>类型</th><th>来源</th></tr>
+{% for item in net.get('concern_items', [])[:100] %}
+        <tr><td class="mono">{{ item.value }}</td><td><span class="sev {{ 'high' if item.category == '内网' else 'medium' }}">{{ item.type }}</span></td><td class="muted">{{ item.source }}</td></tr>
+{% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 HTTP 或内网地址</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="note">每个维度最多显示 100 项。📎 <a class="attachment-link" href="{{ net.get('network_attachment', 'attachments/network-assets.json') }}">查看完整网络资产附件</a></div>
   </div>
 </section>
 
@@ -486,14 +526,15 @@ tr:last-child td{border-bottom:none}
 {% endif %}
 {% if crypto.get('encoded_values') %}
     <div class="subsection"><h3>编码与封装线索</h3>
-      <table><tr><th>类型</th><th>长度</th><th>来源</th><th>脱敏预览</th><th>置信度</th></tr>
-{% for item in crypto.encoded_values[:20] %}
-        <tr><td>{{ item.type }}</td><td>{{ item.length }}</td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.preview }}</td><td>{{ "%.0f"|format(item.confidence * 100) }}%</td></tr>
+      <table><tr><th>类型</th><th>长度</th><th>来源</th><th>原始值</th><th>置信度</th></tr>
+{% for item in crypto.encoded_values[:100] %}
+        <tr><td>{{ item.type }}</td><td>{{ item.length }}</td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.value }}</td><td>{{ "%.0f"|format(item.confidence * 100) }}%</td></tr>
 {% endfor %}
       </table>
+{% if crypto.encoded_values|length > 100 %}<div class="note">当前显示前 100 项。</div>{% endif %}
     </div>
 {% endif %}
-    <div class="note">{{ crypto.get('coverage_note', '') }}</div>
+    <div class="note">{{ crypto.get('coverage_note', '') }} 📎 <a class="attachment-link" href="{{ crypto.get('encoded_attachment', 'attachments/cryptography-encoded-values.json') }}">查看完整编码线索附件</a></div>
   </div>
 </section>
 
@@ -505,26 +546,28 @@ tr:last-child td{border-bottom:none}
     <div class="grid three">
       <div class="mini"><div class="n">{{ pt.get('total_strings', 0) }}</div><div class="l">总字符串数</div></div>
       <div class="mini"><div class="n" style="color:var(--high)">{{ pt.get('suspicious_count', 0) }}</div><div class="l">可疑项</div></div>
-{% set high_count = pt.get('suspicious_items', [])|selectattr('severity', 'equalto', 'high')|list|length %}
+{% set high_count = pt.get('high_risk_count', 0) %}
       <div class="mini"><div class="n" style="color:var(--danger)">{{ high_count }}</div><div class="l">高危泄露</div></div>
     </div>
-    <table style="margin-top:12px">
-      <tr><th>类型</th><th>等级</th><th>内容</th></tr>
-{% for item in pt.get('suspicious_items', []) %}
-      <tr>
-        <td><span class="sev {{ 'high' if item.severity == 'high' else 'medium' }}">{{ item.type }}</span></td>
-        <td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td>
-        <td class="mono" style="font-size:12px;word-break:break-all;max-width:500px">{{ item.content }}</td>
-      </tr>
-{% else %}
-      <tr><td colspan="3" style="text-align:center;color:var(--accent)">✅ 未发现可疑字符串</td></tr>
-{% endfor %}
-    </table>
-{% if pt.get('strings_dump_path') %}
-    <div class="note" style="margin-top:10px;font-size:12px">
-      📄 全量字符串已导出至: <code class="mono" style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px">{{ pt.strings_dump_path }}</code>
+    <div class="tabs" role="tablist" aria-label="明文敏感信息分类">
+      <button class="tab-button active" data-tab-group="plaintext" data-tab-target="plaintext-suspicious">全部可疑 ({{ pt.get('suspicious_count', 0) }})</button>
+      <button class="tab-button" data-tab-group="plaintext" data-tab-target="plaintext-high">高危泄露 ({{ high_count }})</button>
     </div>
-{% endif %}
+    <div class="tab-panel" id="plaintext-suspicious">
+      <table><tr><th>类型</th><th>等级</th><th>来源</th><th>原始内容</th><th>命中内容</th></tr>
+{% for item in pt.get('suspicious_items', [])[:100] %}
+        <tr><td>{{ item.type }}</td><td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.content }}</td><td class="mono">{{ item.match }}</td></tr>
+{% else %}<tr><td colspan="5" style="text-align:center;color:var(--accent)">✅ 未发现可疑字符串</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="tab-panel" id="plaintext-high" hidden>
+      <table><tr><th>类型</th><th>来源</th><th>原始内容</th><th>命中内容</th></tr>
+{% for item in pt.get('high_risk_items', [])[:100] %}
+        <tr><td><span class="sev high">{{ item.type }}</span></td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.content }}</td><td class="mono">{{ item.match }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted" style="text-align:center">未识别到高危明文泄露</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="note">报告直接显示原始值，不做脱敏。每个页签默认最多显示 100 项。📎 <a class="attachment-link" href="{{ pt.get('sensitive_attachment', 'attachments/sensitive-findings.json') }}">全部可疑结果</a> · <a class="attachment-link" href="{{ pt.get('strings_attachment', 'attachments/strings.txt') }}">全量字符串</a></div>
   </div>
 </section>
 
@@ -627,12 +670,13 @@ tr:last-child td{border-bottom:none}
   <div class="section-head"><h2><span class="icon">🎯</span> 4.3 IOC / 可复核线索</h2><span class="pill purple">{{ report.iocs|length }} 条</span></div>
   <div class="section-body">
     <table><tr><th>类型</th><th>值</th><th>来源</th></tr>
-{% for ioc in report.iocs[:20] %}
-      <tr><td><span class="chip">{{ ioc.type }}</span></td><td class="mono" style="font-size:12px">{{ ioc.value[:50] }}{% if ioc.value|length > 50 %}…{% endif %}</td><td style="color:var(--muted)">{{ ioc.source }}</td></tr>
+{% for ioc in report.iocs[:100] %}
+      <tr><td><span class="chip">{{ ioc.type }}</span></td><td class="mono" style="font-size:12px">{{ ioc.value }}</td><td style="color:var(--muted)">{{ ioc.source }}</td></tr>
 {% else %}
       <tr><td colspan="3" style="text-align:center;color:var(--muted)">暂无 IOC 数据</td></tr>
 {% endfor %}
     </table>
+{% if report.iocs|length > 100 %}<div class="note">当前显示前 100 项，完整 IOC 请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
   </div>
 </section>
 
@@ -644,7 +688,7 @@ tr:last-child td{border-bottom:none}
   </div>
 </section>
 </div>
-<footer class="footer">app-scan-cli {{ report.meta.tool_version }} · 自包含 HTML · 通用基线 + Profile 增强包</footer>
+<footer class="footer">app-scan-cli {{ report.meta.tool_version }} · HTML + 相对路径附件 · 通用基线 + Profile 增强包</footer>
 </main>
 </div>
 <script>
@@ -652,6 +696,16 @@ const search=document.getElementById('searchInput');
 if(search){search.addEventListener('input',function(){const q=this.value.toLowerCase();document.querySelectorAll('.section,.finding').forEach(function(el){el.classList.toggle('hidden',q&&!el.innerText.toLowerCase().includes(q))})})}
 function filterSev(sev){document.querySelectorAll('.finding').forEach(function(el){el.classList.toggle('hidden',sev&&el.dataset.sev!==sev)})}
 document.querySelectorAll('.section-head').forEach(function(h){h.addEventListener('click',function(){var b=this.nextElementSibling;if(b&&b.classList)b.classList.toggle('hidden')})});
+document.querySelectorAll('.tab-button').forEach(function(button){
+  button.addEventListener('click',function(){
+    const group=this.dataset.tabGroup;
+    document.querySelectorAll('.tab-button[data-tab-group="'+group+'"]').forEach(function(item){item.classList.toggle('active',item===button)});
+    document.querySelectorAll('.tab-button[data-tab-group="'+group+'"]').forEach(function(item){
+      const panel=document.getElementById(item.dataset.tabTarget);
+      if(panel)panel.hidden=item!==button;
+    });
+  });
+});
 </script>
 </body>
 </html>

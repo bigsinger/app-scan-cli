@@ -1,11 +1,15 @@
 from __future__ import annotations
-import re, json, os
-from pathlib import Path
+
+import json
+import re
+
+from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
-from app_scan_cli.models.section import ScanSection
-from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.evidence import Evidence
+from app_scan_cli.models.finding import Finding, FindingLocation
+from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+
 
 SENSITIVE_CATEGORIES = {
     "API Key / Token": [
@@ -45,91 +49,70 @@ class PlaintextScanner(BaseScanner):
     section_name = "明文字符串 / 敏感信息"
 
     def scan(self, ctx: ScanContext) -> ScanSection:
-        strings = ctx.dex_strings + ctx.resource_strings + ctx.native_strings
+        corpus = list(self._corpus(ctx))
         suspicious = []
-        matched_set = set()
+        seen: set[tuple[str, str, str]] = set()
 
-        for category, patterns in SENSITIVE_CATEGORIES.items():
-            for regex in patterns:
-                try:
-                    for s in strings:
-                        if len(s) < 10:
+        for source, value in corpus:
+            if self._skip_value(value):
+                continue
+            for category, patterns in SENSITIVE_CATEGORIES.items():
+                severity = (
+                    "high"
+                    if category in {
+                        "API Key / Token",
+                        "Password / Credential",
+                        "Private Key / Certificate",
+                    }
+                    else "medium"
+                )
+                for regex in patterns:
+                    for match in regex.finditer(value):
+                        matched_value = match.group(0)
+                        key = (source, category, matched_value)
+                        if key in seen:
                             continue
-                        if s.startswith("L") and s.endswith(";"):
-                            continue
-                        if s.startswith("(") and ")" in s and s.endswith(";"):
-                            continue
-                        if re.match(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$', s):
-                            continue
-                        # Skip pure package/class names
-                        if re.match(r'^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$', s):
-                            continue
+                        seen.add(key)
+                        suspicious.append({
+                            "type": category,
+                            "severity": severity,
+                            "source": source,
+                            "content": matched_value,
+                            "match": matched_value,
+                        })
 
-                        m = regex.search(s)
-                        if m and s not in matched_set:
-                            matched_set.add(s)
-                            sev = "high" if category in ("API Key / Token", "Password / Credential", "Private Key / Certificate") else "medium"
-                            content = s[:120] + "..." if len(s) > 120 else s
-                            matched_text = m.group(0)[:80]
-                            if ctx.options.get("redact_secrets", True):
-                                content = self._redact(content, matched_text)
-                                matched_text = self._mask(matched_text)
-                            suspicious.append({
-                                "type": category,
-                                "severity": sev,
-                                "content": content,
-                                "match": matched_text,
-                            })
-                except re.error:
-                    pass
+        high_items = [item for item in suspicious if item["severity"] == "high"]
+        strings_attachment = "attachments/strings.txt"
+        sensitive_attachment = "attachments/sensitive-findings.json"
+        artifacts = [
+            ScanArtifact(
+                relative_path=strings_attachment,
+                media_type="text/plain",
+                title="全量字符串",
+                description="DEX、资源与 Native 可打印字符串全量内容。",
+                content=self._render_string_dump(ctx, corpus, len(suspicious)),
+            ),
+            ScanArtifact(
+                relative_path=sensitive_attachment,
+                media_type="application/json",
+                title="完整可疑与高危明文信息",
+                description="HTML 默认最多显示 100 项，此附件保留全部识别结果。",
+                content=json.dumps(suspicious, ensure_ascii=False, indent=2),
+            ),
+        ]
 
-        # Full dumps may contain secrets, so only emit them when explicitly requested.
-        string_dump_path = None
-        allow_full_dump = (
-            ctx.options.get("evidence_level") == "full"
-            and not ctx.options.get("redact_secrets", True)
-        )
-        if ctx.workspace_dir and allow_full_dump:
-            try:
-                dump_dir = ctx.workspace_dir
-                string_dump_path = str(dump_dir / "strings_dump.txt")
-                with open(string_dump_path, "w", encoding="utf-8", errors="replace") as f:
-                    f.write("# DEX/资源/Native 字符串全量导出\n")
-                    f.write(f"# APK: {ctx.target_path}\n")
-                    f.write(f"# 总字符串数: {len(strings)}\n")
-                    f.write(f"# 可疑项: {len(suspicious)}\n")
-                    f.write("#" * 60 + "\n")
-                    for s in strings:
-                        if s and len(s) < 500:  # Skip binary blobs
-                            f.write(s + "\n")
-                # Move to report directory
-            except Exception:
-                pass
-
-        data = {
-            "total_strings": len(strings),
-            "suspicious_count": len(suspicious),
-            "suspicious_items": suspicious,     # ALL suspicious items
-            "has_secrets": len(suspicious) > 0,
-            "strings_dump_path": string_dump_path,
-        }
         findings = []
         evidence = []
-        for index, item in enumerate(
-            (entry for entry in suspicious if entry["severity"] == "high"),
-            start=1,
-        ):
-            if index > 20:
-                break
+        for index, item in enumerate(high_items, start=1):
             evidence_id = f"EVID-PLAINTEXT-{index:04d}-{ctx.scan_id[:8]}"
             evidence.append(Evidence(
                 evidence_id=evidence_id,
                 type="string_match",
-                source_file="DEX/resources/native",
+                source_file=item["source"],
                 extractor=self.__class__.__name__,
-                snippet=item["content"][:160],
+                snippet=item["content"],
                 matched_pattern=item["match"],
-                redacted=True,
+                redacted=False,
                 confidence=0.82,
             ))
             findings.append(Finding(
@@ -141,32 +124,76 @@ class PlaintextScanner(BaseScanner):
                 category="sensitive_information",
                 rule_id="plaintext.suspected_secret",
                 source="static_string",
-                location=FindingLocation(file="DEX/resources/native", path=item["type"]),
+                location=FindingLocation(file=item["source"], path=item["type"]),
                 evidence=[evidence_id],
                 recommendation="移除客户端硬编码凭据，改用服务端短期令牌或 Android Keystore，并轮换已暴露密钥。",
                 cwe=["CWE-798"],
             ))
 
+        data = {
+            "total_strings": len(corpus),
+            "suspicious_count": len(suspicious),
+            "high_risk_count": len(high_items),
+            "suspicious_items": suspicious,
+            "high_risk_items": high_items,
+            "has_secrets": bool(suspicious),
+            "strings_attachment": strings_attachment,
+            "sensitive_attachment": sensitive_attachment,
+            "display_limit": 100,
+        }
         return ScanSection(
             section_id=self.section_id,
             section_name=self.section_name,
             status="done",
             data=data,
             items_count=len(suspicious),
-            summary=f"{len(suspicious)} 项可疑"
-            + (f"（{sum(1 for s in suspicious if s['severity'] == 'high')} 项高危）" if any(s['severity'] == 'high' for s in suspicious) else ""),
+            summary=(
+                f"{len(suspicious)} 项可疑"
+                + (f"（{len(high_items)} 项高危）" if high_items else "")
+            ),
             findings=findings,
             evidence=evidence,
+            artifacts=artifacts,
         )
 
-    @classmethod
-    def _redact(cls, content: str, matched_text: str) -> str:
-        if matched_text and matched_text in content:
-            return content.replace(matched_text, cls._mask(matched_text), 1)
-        return content
+    @staticmethod
+    def _corpus(ctx: ScanContext):
+        for value in ctx.dex_strings:
+            yield "classes*.dex", str(value)
+        for source, value in zip(ctx.resource_string_sources, ctx.resource_strings):
+            yield source, str(value)
+        for value in ctx.native_strings:
+            yield "lib/*.so", str(value)
 
     @staticmethod
-    def _mask(value: str) -> str:
-        if len(value) <= 8:
-            return "*" * len(value)
-        return f"{value[:4]}****{value[-4:]}"
+    def _skip_value(value: str) -> bool:
+        if len(value) < 10:
+            return True
+        if value.startswith("L") and value.endswith(";"):
+            return True
+        if value.startswith("(") and ")" in value and value.endswith(";"):
+            return True
+        if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", value):
+            return True
+        return bool(re.fullmatch(r"[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+", value))
+
+    @staticmethod
+    def _render_string_dump(
+        ctx: ScanContext,
+        corpus: list[tuple[str, str]],
+        suspicious_count: int,
+    ) -> str:
+        lines = [
+            "# DEX/资源/Native 字符串全量导出",
+            f"# APK: {ctx.target_path}",
+            f"# 总字符串数: {len(corpus)}",
+            f"# 可疑项: {suspicious_count}",
+            "#" * 60,
+        ]
+        last_source = None
+        for source, value in corpus:
+            if source != last_source:
+                lines.extend(["", f"## {source}"])
+                last_source = source
+            lines.append(value)
+        return "\n".join(lines) + "\n"

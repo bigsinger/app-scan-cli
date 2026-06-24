@@ -10,7 +10,10 @@ from app_scan_cli.db.migrations import init_database
 from app_scan_cli.db.repositories import RuleRepository
 from app_scan_cli.db.session import get_connection
 from app_scan_cli.models.common import ScanContext
+from app_scan_cli.models.artifact import ScanArtifact
+from app_scan_cli.models.report import ScanReport
 from app_scan_cli.scanners import COMMON_SCANNERS
+from app_scan_cli.reports.artifact_writer import ArtifactWriter
 from app_scan_cli.reports.html_renderer import HTMLRenderer
 
 
@@ -45,7 +48,7 @@ def build_context(tmp_path: Path) -> ScanContext:
         target_path=tmp_path / "test.apk",
         target_type="apk",
         workspace_dir=tmp_path,
-        options={"profiles": ["app-recon"], "redact_secrets": True},
+        options={"profiles": ["app-recon"]},
         manifest={
             "basic": parser.get_basic_info(),
             "sdk": parser.get_sdk_info(),
@@ -132,12 +135,14 @@ def test_all_baseline_scanners_complete_and_emit_artifacts(tmp_path: Path):
         for finding in by_id["cryptography"].findings
         if finding.rule_id == "crypto.hardcoded_key_material"
     )
-    assert "0123456789abcdef" not in hardcoded.location.path
+    assert "0123456789abcdef" in hardcoded.location.path
     assert by_id["code_security"].data["capability_count"] >= 3
     assert by_id["network"].iocs
     assert by_id["manifest_security"].evidence
     plaintext = by_id["plaintext"].data["suspicious_items"]
-    assert all("sk_test_abcdefghijklmnop" not in item["content"] for item in plaintext)
+    assert any("sk_test_abcdefghijklmnop" in item["content"] for item in plaintext)
+    assert by_id["plaintext"].artifacts
+    assert by_id["file_manifest"].data["file_tree"]
 
 
 def test_exported_provider_is_high_severity(tmp_path: Path):
@@ -188,13 +193,100 @@ def test_orchestrator_aggregates_findings_iocs_and_renders_html(tmp_path: Path):
     for scanner_class in COMMON_SCANNERS:
         orchestrator.register_scanner(scanner_class())
     report = orchestrator.scan(apk_path, {"profiles": ["app-recon"]})
-    html_path = HTMLRenderer().render(report.to_dict(), tmp_path / "report")
+    report_dir = tmp_path / "report"
+    ArtifactWriter().write(report, report_dir)
+    html_path = HTMLRenderer().render(report.to_dict(), report_dir)
     html = html_path.read_text(encoding="utf-8")
 
-    assert report.schema_version == "5.1.0"
+    assert report.schema_version == "5.2.0"
     assert "cryptography" in report.sections
     assert any(item["category"] == "cryptography" for item in report.findings)
     assert report.evidence_index
     assert report.iocs
     assert "加解密算法与编码识别" in html
     assert "AES/ECB/PKCS5Padding" in html
+    assert 'data-tab-group="network"' in html
+    assert (report_dir / "attachments" / "network-assets.json").exists()
+    assert (report_dir / "attachments" / "strings.txt").exists()
+
+
+def test_network_filters_package_names_and_system_properties(tmp_path: Path):
+    context = build_context(tmp_path)
+    context.dex_strings.extend([
+        "com.alipay.android.app",
+        "android.media.browse.extra.page",
+        "ro.build.display.id",
+        "libsignaturekiller.so",
+        "api.real-service.com",
+        "https://schemas.android.com/apk/res/android",
+    ])
+    scanner = next(
+        scanner_class()
+        for scanner_class in COMMON_SCANNERS
+        if scanner_class.section_id == "network"
+    )
+    section = scanner.scan(context)
+    domains = section.data["domains"]
+
+    assert "api.real-service.com" in domains
+    assert "schemas.android.com" in domains
+    assert "com.alipay.android.app" not in domains
+    assert "android.media.browse.extra.page" not in domains
+    assert "ro.build.display.id" not in domains
+    assert "libsignaturekiller.so" not in domains
+
+
+def test_file_tree_limits_each_level_and_expands_assets(tmp_path: Path):
+    context = build_context(tmp_path)
+    context.files = [
+        {
+            "name": f"assets/bulk/item-{index:03d}.json",
+            "ext": ".json",
+            "size": index,
+            "compress_size": index,
+            "crc": index,
+            "is_dir": False,
+        }
+        for index in range(125)
+    ] + [{
+        "name": "lib/arm64-v8a/libsample.so",
+        "ext": ".so",
+        "size": 100,
+        "compress_size": 80,
+        "crc": 1,
+        "is_dir": False,
+    }]
+    scanner = next(
+        scanner_class()
+        for scanner_class in COMMON_SCANNERS
+        if scanner_class.section_id == "file_manifest"
+    )
+    section = scanner.scan(context)
+    assets = next(node for node in section.data["file_tree"] if node["name"] == "assets")
+    bulk = assets["children"][0]
+
+    assert assets["type"] == "directory"
+    assert assets["expanded"] is True
+    assert bulk["expanded"] is True
+    assert len(bulk["children"]) == 100
+    assert bulk["omitted_count"] == 25
+
+
+def test_report_render_can_copy_relative_attachments(tmp_path: Path):
+    artifact = ScanArtifact(
+        relative_path="attachments/details.txt",
+        content="original-value",
+    )
+    report = ScanReport(
+        attachments=[artifact.to_metadata()],
+        artifact_payloads=[artifact],
+    )
+    writer = ArtifactWriter()
+    source_dir = tmp_path / "source"
+    output_dir = tmp_path / "output"
+
+    writer.write(report, source_dir)
+    copied = writer.copy_existing(report, source_dir, output_dir)
+
+    assert copied == [output_dir / "attachments" / "details.txt"]
+    assert copied[0].read_text(encoding="utf-8") == "original-value"

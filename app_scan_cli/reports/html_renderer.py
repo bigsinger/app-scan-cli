@@ -5,7 +5,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 
 class HTMLRenderer:
-    """Render ScanReport to self-contained HTML using Jinja2 template."""
+    """Render ScanReport to HTML with relative links to report attachments."""
 
     def __init__(self, template_dir: str | Path | None = None):
         if template_dir:

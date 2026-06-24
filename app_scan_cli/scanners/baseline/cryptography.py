@@ -5,8 +5,10 @@ from math import log2
 from typing import Iterable
 import base64
 import binascii
+import json
 import re
 
+from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
@@ -151,13 +153,16 @@ class CryptographyScanner(BaseScanner):
         for item in algorithms.values():
             family_counts[item["family"]] += 1
 
+        encoded_attachment = "attachments/cryptography-encoded-values.json"
         data = {
             "algorithm_count": len(algorithms),
             "algorithms": list(algorithms.values()),
             "family_summary": dict(sorted(family_counts.items())),
             "transformations": sorted(transformations),
             "encoded_value_count": len(encoded_items),
-            "encoded_values": encoded_items[:50],
+            "encoded_values": encoded_items,
+            "encoded_attachment": encoded_attachment,
+            "display_limit": 100,
             "weak_configuration_count": len(findings),
             "coverage_note": "基于 DEX、资源与 Native 可打印字符串进行静态识别，不执行未知密文或应用代码。",
         }
@@ -178,6 +183,15 @@ class CryptographyScanner(BaseScanner):
             summary=summary,
             findings=findings,
             evidence=evidence,
+            artifacts=[
+                ScanArtifact(
+                    relative_path=encoded_attachment,
+                    media_type="application/json",
+                    title="完整加密编码线索",
+                    description="完整 Base64、Hex、JWT 等编码识别结果。",
+                    content=json.dumps(encoded_items, ensure_ascii=False, indent=2),
+                )
+            ],
         )
 
     def _build_findings(
@@ -198,20 +212,15 @@ class CryptographyScanner(BaseScanner):
             if not matched:
                 continue
             source, value, matched_pattern = matched
-            redacted_match = (
-                self._mask_secret(matched_pattern)
-                if rule["rule_id"] == "crypto.hardcoded_key_material"
-                else matched_pattern
-            )
             evidence_id = f"EVID-CRYPTO-{index:04d}-{ctx.scan_id[:8]}"
             evidence.append(Evidence(
                 evidence_id=evidence_id,
                 type="crypto_pattern",
                 source_file=source,
                 extractor=self.__class__.__name__,
-                snippet=self._safe_snippet(value),
-                matched_pattern=redacted_match,
-                redacted=rule["rule_id"] == "crypto.hardcoded_key_material",
+                snippet=value,
+                matched_pattern=matched_pattern,
+                redacted=False,
                 confidence=0.86,
             ))
             findings.append(Finding(
@@ -224,7 +233,7 @@ class CryptographyScanner(BaseScanner):
                 rule_id=rule["rule_id"],
                 rule_version="2026.06.24",
                 source="static_dex_resource_native",
-                location=FindingLocation(file=source, path=redacted_match[:80]),
+                location=FindingLocation(file=source, path=matched_pattern),
                 evidence=[evidence_id],
                 recommendation=rule["recommendation"],
                 masvs=["MASVS-CRYPTO"],
@@ -269,10 +278,11 @@ class CryptographyScanner(BaseScanner):
                 item.update({
                     "source": source,
                     "length": len(candidate),
-                    "preview": self._masked_preview(candidate),
+                    "value": candidate,
+                    "preview": candidate,
                 })
                 detected.append(item)
-                if len(detected) >= 100:
+                if len(detected) >= 1000:
                     break
         return detected
 
@@ -313,22 +323,7 @@ class CryptographyScanner(BaseScanner):
         length = len(value)
         return -sum((count / length) * log2(count / length) for count in counts.values())
 
-    @classmethod
-    def _safe_snippet(cls, value: str) -> str:
-        compact = " ".join(value.split())
-        compact = re.sub(
-            r"(?i)((?:secret|crypto_?key|aes_?key|iv|salt)\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]{8,})",
-            lambda match: match.group(1) + cls._mask_secret(match.group(2)),
-            compact,
-        )
-        return compact[:240]
-
     @staticmethod
-    def _mask_secret(value: str) -> str:
-        if len(value) <= 8:
-            return "*" * len(value)
-        return f"{value[:4]}****{value[-4:]}"
-
-    @classmethod
-    def _masked_preview(cls, value: str) -> str:
-        return cls._mask_secret(value[:64] if len(value) > 64 else value)
+    def _safe_snippet(value: str) -> str:
+        compact = " ".join(value.split())
+        return compact[:240]

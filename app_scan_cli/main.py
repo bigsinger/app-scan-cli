@@ -15,6 +15,7 @@ from app_scan_cli.db.session import get_connection
 from app_scan_cli.integrations.tool_manager import ToolManager, ToolStatus
 from app_scan_cli.reports.json_generator import JSONGenerator
 from app_scan_cli.reports.html_renderer import HTMLRenderer
+from app_scan_cli.reports.artifact_writer import ArtifactWriter
 from app_scan_cli.scanners import COMMON_SCANNERS
 from app_scan_cli.utils.logging import setup_logger
 
@@ -39,11 +40,6 @@ def scan(
     json_report: bool = typer.Option(True, "--json-report/--no-json-report", help="Generate JSON"),
     html_report: bool = typer.Option(True, "--html/--no-html", help="Generate HTML"),
     force: bool = typer.Option(False, "--force", help="Overwrite existing report"),
-    redact_secrets: bool = typer.Option(
-        True,
-        "--redact-secrets/--no-redact-secrets",
-        help="Redact suspected secrets in report output",
-    ),
     evidence_level: str = typer.Option(
         "basic",
         "--evidence-level",
@@ -81,8 +77,7 @@ def scan(
         "profiles": profile,
         "dynamic": dynamic,
         "exclude_sections": [],
-        "keep_workspace": evidence_level == "full" and not redact_secrets,
-        "redact_secrets": redact_secrets,
+        "keep_workspace": evidence_level == "full",
         "evidence_level": evidence_level,
     }
     try:
@@ -102,6 +97,10 @@ def scan(
         console.print("[red][ERROR] Output dir exists, use --force to overwrite[/red]")
         raise typer.Exit(1)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    attachment_paths = ArtifactWriter().write(report, out_dir)
+    if attachment_paths:
+        console.print(f"[green][OK] Attachments:[/green] {len(attachment_paths)} files")
 
     # Save JSON
     json_gen = JSONGenerator()
@@ -419,6 +418,7 @@ def report(
         report = json_gen.load(jp)
 
         out_dir = Path(output) if output else jp.parent
+        ArtifactWriter().copy_existing(report, jp.parent, out_dir)
         renderer = HTMLRenderer()
         html_path = renderer.render(report.to_dict(), out_dir)
         console.print(f"[green][OK] HTML report: {html_path}[/green]")

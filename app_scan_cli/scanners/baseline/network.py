@@ -1,141 +1,78 @@
 from __future__ import annotations
+
+import json
 import re
+from collections import defaultdict
+from urllib.parse import urlsplit
+
+from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
-from app_scan_cli.models.section import ScanSection
 from app_scan_cli.models.ioc import IOC
+from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
 
-# Strict URL pattern — must have scheme
-URL_PATTERN = re.compile(r'https?://[^\s"\'<>()\[\]{}]+(?:\.[^\s"\'<>()\[\]{}]+)*')
 
-# IP pattern
-IP_PATTERN = re.compile(r'\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b')
-
-# Intranet IP ranges
-INTRANET_IP = re.compile(
-    r'\b(?:'
-    r'10\.\d{1,3}\.\d{1,3}\.\d{1,3}|'
-    r'192\.168\.\d{1,3}\.\d{1,3}|'
-    r'172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}'
-    r')\b'
+URL_PATTERN = re.compile(r'https?://[^\s"\'<>()\[\]{}]+', re.IGNORECASE)
+DOMAIN_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?\.)+"
+    r"[A-Za-z]{2,63}(?![A-Za-z0-9_-])"
 )
+IP_PATTERN = re.compile(
+    r"\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}"
+    r"(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b"
+)
+CLASS_PATTERN = re.compile(r"^L[a-zA-Z0-9_/$]+;$")
 
-# Android/Java class pattern
-CLASS_PATTERN = re.compile(r'L[a-zA-Z/]+;')
-
-# Known package prefixes — anything starting with these AND having 3+ parts is a Java package, not a domain
-PACKAGE_PREFIXES = {
-    'com.android', 'com.google', 'com.example', 'com.tencent', 'com.alibaba',
-    'com.baidu', 'com.aliyun', 'com.umeng', 'com.netease', 'com.xiaomi',
-    'com.huawei', 'com.oppo', 'com.vivo', 'com.samsung', 'com.meizu',
-    'org.json', 'org.xml', 'org.w3c', 'org.apache', 'org.jetbrains',
-    'org.intellij', 'org.slf4j', 'org.junit', 'org.mockito',
-    'java.lang', 'java.io', 'java.util', 'java.net', 'java.math',
-    'java.text', 'java.sql', 'java.security', 'javax.net', 'javax.crypto',
-    'javax.xml', 'javax.security', 'kotlin.jvm', 'kotlinx',
-    'dalvik.system', 'dalvik.bytecode',
-    'okhttp3', 'okio', 'retrofit2', 'rxjava', 'rxandroid',
-    'io.reactivex', 'io.flutter', 'io.grpc',
-    'androidx', 'android.arch', 'android.databinding',
-    'android.support', 'androidx.compose',
-    'net.java', 'net.sf', 'net.sourceforge',
-}
-
-# Known false-positive domain lookalikes
-FALSE_POSITIVE_DOMAINS = {
-    'gravity.no', 'search.com', 'example.com', 'sample.com',
-    'test.com', 'demo.com', 'local.com', 'localhost.com',
-    'none.com', 'null.com', 'empty.com', 'true.com', 'false.com',
-    'string.com', 'number.com', 'array.com', 'integer.com',
-    'boolean.com', 'object.com', 'widget.com',
-    'localhost', 'local.dev', 'local.test', 'local.host',
-    'myapp.com', 'app.com', 'my.com',
-    'prototype.name', 'constructor.name', 'function.name',
-    'default.name', 'class.name', 'object.name', 'module.name',
-    'type.name', 'global.name', 'window.name', 'parent.name',
-    'target.name', 'source.name', 'result.name', 'action.name',
-    'detail.name', 'format.name', 'pattern.name', 'method.name',
-    'logger.name', 'handler.name', 'adapter.name', 'manager.name',
-    'service.name', 'provider.name', 'factory.name', 'builder.name',
-    'config.name', 'setting.name', 'option.name', 'section.name',
-    'schema.name', 'model.name', 'object.name', 'data.name',
-}
-
-# Valid TLDs (common ones only, reduces false positives)
 VALID_TLDS = {
-    'com', 'cn', 'net', 'org', 'io', 'co', 'tv', 'me', 'cc', 'info',
-    'biz', 'top', 'xyz', 'edu', 'gov', 'mil',
-    'au', 'jp', 'kr', 'uk', 'de', 'fr', 'ca', 'ru', 'br', 'in', 'it',
-    'es', 'nl', 'se', 'no', 'dk', 'fi', 'pl', 'cz', 'hu', 'ro', 'gr',
-    'pt', 'sk', 'bg', 'lt', 'lv', 'ee', 'si', 'hr', 'rs', 'ba', 'mk',
-    'al', 'mt', 'cy', 'is', 'lu', 'vn', 'tw', 'hk', 'sg', 'my', 'th',
-    'ph', 'id', 'vn', 'mx', 'ar', 'cl', 'pe', 'za', 'eg', 'ng', 'ke',
-    'mobi', 'asia', 'tel', 'name', 'pro', 'aero', 'travel', 'jobs',
-    'tech', 'app', 'dev', 'cloud', 'online', 'site', 'shop', 'store',
-    'blog', 'live', 'world', 'space', 'work', 'news', 'media', 'video',
-    'club', 'today', 'email', 'link', 'plus', 'life', 'wiki',
-    'vip', 'so', 'ltd', 'group', 'gift', 'party',
-    'rest', 'zone', 'bar', 'center', 'city', 'fit', 'fun', 'gold',
-    'guru', 'icu', 'immo', 'lol', 'mom', 'one', 'page', 'pics', 'pink',
-    'pub', 'rocks', 'sexy', 'show', 'stream', 'studio', 'style',
-    'team', 'technology', 'top', 'uno', 'wang', 'xin', 'red', 'ren',
+    "aero", "app", "asia", "au", "ba", "bar", "bg", "biz", "blog", "br",
+    "ca", "cc", "center", "city", "cl", "cloud", "club", "cn", "co", "com",
+    "cz", "de", "dev", "dk", "edu", "ee", "eg", "email", "es", "fi", "fit",
+    "fr", "fun", "gift", "gold", "gov", "gr", "group", "guru", "hk", "hr",
+    "hu", "icu", "id", "immo", "in", "info", "io", "is", "it", "jobs", "jp",
+    "ke", "kr", "life", "link", "live", "lol", "lt", "ltd", "lu", "lv", "me",
+    "media", "mil", "mk", "mobi", "mom", "mx", "my", "name", "net", "news",
+    "ng", "nl", "no", "online", "one", "org", "page", "party", "pe", "ph",
+    "pics", "pink", "pl", "plus", "pro", "pt", "pub", "red", "ren", "rest",
+    "ro", "rocks", "rs", "ru", "se", "sexy", "sg", "shop", "show", "si",
+    "site", "sk", "space", "store", "stream", "studio", "style", "team", "tech",
+    "technology", "tel", "th", "today", "top", "travel", "tv", "tw", "uk",
+    "uno", "video", "vip", "vn", "wang", "wiki", "work", "world", "xin", "xyz",
+    "za", "zone",
 }
 
-# SDK domains for labeling
+REVERSED_NAMESPACE_PREFIXES = {
+    "android", "androidx", "cn", "co", "com", "dalvik", "io", "java", "javax",
+    "kotlin", "kotlinx", "net", "okhttp3", "okio", "org", "retrofit2",
+}
+SYSTEM_PROPERTY_PREFIXES = {
+    "debug", "gsm", "persist", "ro", "sys", "vendor",
+}
+FILE_EXTENSIONS = {
+    "apk", "class", "dex", "dll", "jar", "json", "properties", "so", "xml",
+}
+FALSE_POSITIVE_DOMAINS = {
+    "action.name", "adapter.name", "app.com", "array.name", "builder.name",
+    "class.name", "config.name", "constructor.name", "data.name", "default.name",
+    "demo.com", "detail.name", "empty.com", "example.com", "factory.name",
+    "false.com", "format.name", "function.name", "global.name", "handler.name",
+    "integer.name", "local.com", "localhost.com", "logger.name", "manager.name",
+    "method.name", "model.name", "module.name", "myapp.com", "null.com",
+    "object.name", "option.name", "parent.name", "pattern.name", "provider.name",
+    "result.name", "sample.com", "schema.name", "section.name", "service.name",
+    "setting.name", "source.name", "string.name", "target.name", "test.com",
+    "true.com", "type.name", "widget.name", "window.name",
+}
+FALSE_POSITIVE_PREFIXES = (
+    "bss.", "data.rel.", "debug.", "gnu.", "libcore.", "note.", "rodata.", "text.",
+)
 SDK_DOMAINS = {
-    'umeng.com', 'amap.com', 'alipay.com', 'weixin.qq.com',
-    'qq.com', 'tencent.com', 'baidu.com', 'aliyun.com',
-    'googleapis.com', 'googleadservices.com', 'doubleclick.net',
-    'appsflyer.com', 'adjust.com', 'facebook.com', 'fbcdn.net',
-    'bugly.qq.com', 'sinaimg.cn', 'sina.com',
-    'xiaomi.com', 'mi.com', 'huawei.com', 'vivo.com', 'oppo.com',
-    'amazonaws.com', 'azure.com', 'azureedge.net',
+    "adjust.com", "alipay.com", "aliyun.com", "amap.com", "amazonaws.com",
+    "appsflyer.com", "azure.com", "azureedge.net", "baidu.com",
+    "doubleclick.net", "facebook.com", "fbcdn.net", "googleadservices.com",
+    "googleapis.com", "huawei.com", "mi.com", "oppo.com", "qq.com",
+    "sina.com", "sinaimg.cn", "tencent.com", "umeng.com", "vivo.com",
+    "weixin.qq.com", "xiaomi.com",
 }
-
-SINGLE_WORD_TLDS = {'app', 'dev', 'me', 'live', 'work', 'news', 'media',
-                    'video', 'club', 'today', 'life', 'link', 'plus',
-                    'space', 'world', 'site', 'shop', 'store', 'blog',
-                    'team', 'zone', 'city', 'center', 'gold', 'guru',
-                    'one', 'page', 'pub', 'rocks', 'show', 'style',
-                    'top', 'uno', 'vip'}
-
-
-def _is_java_package(d: str) -> bool:
-    """Check if a string looks like a Java package name vs a real domain."""
-    parts = d.split('.')
-    if len(parts) < 3:
-        return False
-    first = parts[0]
-    # If first part is a TLD-like prefix, likely a Java package reversed
-    if first in ('com', 'org', 'net', 'io', 'co', 'cn', 'comcn', 'orgcn'):
-        # Check if ALL remaining parts are short alphanumeric (typical of packages)
-        remaining = parts[1:-1]  # exclude last (the actual domain name)
-        if remaining:
-            # A real domain has at most 2 meaningful parts before the TLD
-            # A package has 3+ short segments
-            if len(remaining) >= 2:
-                # Count if most remaining parts are short (≤6 chars, no digits)
-                short_count = sum(1 for p in remaining if len(p) <= 6 and p.isalpha())
-                if short_count >= 2:
-                    return True
-    return False
-
-
-def _is_package_prefix(d: str) -> bool:
-    """Check if domain starts with a known Java package prefix."""
-    lower = d.lower()
-    for prefix in PACKAGE_PREFIXES:
-        if lower.startswith(prefix + '.') or lower == prefix:
-            return True
-    return False
-
-
-def _extract_domain_from_url(url: str) -> str | None:
-    """Extract domain from a URL like https://api.example.com/path."""
-    m = re.match(r'https?://([^/\s:]+)', url)
-    if m:
-        return m.group(1).lower()
-    return None
 
 
 class NetworkScanner(BaseScanner):
@@ -143,140 +80,236 @@ class NetworkScanner(BaseScanner):
     section_name = "域名与 IP"
 
     def scan(self, ctx: ScanContext) -> ScanSection:
-        strings = ctx.dex_strings + ctx.resource_strings + ctx.native_strings
-        domains: set[str] = set()
-        ips: set[str] = set()
-        intranet_ips: set[str] = set()
-        urls: set[str] = set()
-        http_urls: set[str] = set()
+        sources = self._corpus(ctx)
+        domain_sources: dict[str, set[str]] = defaultdict(set)
+        ip_sources: dict[str, set[str]] = defaultdict(set)
+        url_sources: dict[str, set[str]] = defaultdict(set)
 
-        for s in strings:
-            if len(s) < 6:
-                continue
-            if CLASS_PATTERN.match(s):
+        for source, raw_value in sources:
+            value = str(raw_value)
+            if len(value) < 6 or CLASS_PATTERN.fullmatch(value):
                 continue
 
-            # 1) Extract URLs first — from these we can get verified domains
-            for m in URL_PATTERN.findall(s):
-                urls.add(m)
-                if m.startswith("http://"):
-                    http_urls.add(m)
-                domain = _extract_domain_from_url(m)
-                if domain:
-                    parts = domain.rsplit('.', 1)
-                    if len(parts) == 2 and parts[1] in VALID_TLDS:
-                        if not _is_package_prefix(domain):
-                            domains.add(domain)
+            for match in URL_PATTERN.finditer(value):
+                url = self._clean_url(match.group(0))
+                if not url:
+                    continue
+                url_sources[url].add(source)
+                hostname = (urlsplit(url).hostname or "").lower()
+                if self._is_valid_domain(hostname, from_url=True):
+                    domain_sources[hostname].add(source)
 
-            # 2) Extract standalone domains from non-URL strings
-            # Only match strings that look like network addresses
-            if '//' not in s and '/' not in s:
-                # Check if string is a plain domain (no path, no scheme)
-                parts = s.rsplit('.', 1)
-                if len(parts) == 2 and parts[1].isalpha() and len(parts[1]) >= 2:
-                    tld = parts[1].lower()
-                    if tld in VALID_TLDS:
-                        d = s.lower().strip()
-                        # Skip single-word ambiguous TLDs
-                        if tld in SINGLE_WORD_TLDS and d.count('.') == 1 and len(parts[0]) < 12:
-                            if not parts[0].startswith(('www', 'm', 'api')):
-                                continue
-                        # Skip false positives
-                        if d in FALSE_POSITIVE_DOMAINS:
-                            continue
-                        # Skip package prefixes
-                        if _is_package_prefix(d):
-                            continue
-                        # Skip Java package patterns
-                        if _is_java_package(d):
-                            continue
-                        domains.add(d)
+            without_urls = URL_PATTERN.sub(" ", value)
+            for match in DOMAIN_PATTERN.finditer(without_urls):
+                domain = match.group(0).lower().strip(".")
+                if self._is_valid_domain(domain, from_url=False):
+                    domain_sources[domain].add(source)
 
-            # 3) IPs
-            for m in IP_PATTERN.findall(s):
-                ips.add(m)
+            for match in IP_PATTERN.finditer(value):
+                ip_sources[match.group(0)].add(source)
 
-            # 4) Intranet IPs
-            for m in INTRANET_IP.findall(s):
-                intranet_ips.add(m)
+        domains = sorted(domain_sources)
+        urls = sorted(url_sources)
+        intranet_ips = sorted(ip for ip in ip_sources if self._is_intranet(ip))
+        public_ips = sorted(ip for ip in ip_sources if ip not in set(intranet_ips))
+        http_urls = sorted(url for url in urls if url.lower().startswith("http://"))
 
-        # Remove duplicates
-        ips = ips - intranet_ips
+        domain_items = [
+            {
+                "value": domain,
+                "source": ", ".join(sorted(domain_sources[domain])),
+                "category": self._domain_category(domain),
+            }
+            for domain in domains
+        ]
+        ip_items = [
+            {
+                "value": ip,
+                "source": ", ".join(sorted(ip_sources[ip])),
+                "category": "内网" if ip in intranet_ips else "公网",
+            }
+            for ip in sorted(ip_sources)
+        ]
+        url_items = [
+            {
+                "value": url,
+                "source": ", ".join(sorted(url_sources[url])),
+                "category": "HTTP" if url.lower().startswith("http://") else "HTTPS",
+            }
+            for url in urls
+        ]
+        concern_items = [
+            {
+                "value": url,
+                "type": "HTTP URL",
+                "source": ", ".join(sorted(url_sources[url])),
+                "category": "HTTP",
+            }
+            for url in http_urls
+        ] + [
+            {
+                "value": ip,
+                "type": "内网 IP",
+                "source": ", ".join(sorted(ip_sources[ip])),
+                "category": "内网",
+            }
+            for ip in intranet_ips
+        ]
 
-        # Build categorized items list
-        items = []
+        attachment_path = "attachments/network-assets.json"
+        artifact = ScanArtifact(
+            relative_path=attachment_path,
+            media_type="application/json",
+            title="完整网络资产",
+            description="完整域名、IP、URL、HTTP 与内网地址列表。",
+            content=json.dumps(
+                {
+                    "domains": domain_items,
+                    "ip_addresses": ip_items,
+                    "urls": url_items,
+                    "http_and_intranet": concern_items,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+        )
 
-        # Domains
-        for d in sorted(domains)[:100]:
-            is_sdk = any(d.endswith(sdk_d) or d == sdk_d for sdk_d in SDK_DOMAINS)
-            cat = "SDK" if is_sdk else ("调试" if any(k in d for k in ["local", "debug", "test", "dev", "staging"]) else "")
-            items.append({"value": d, "type": "domain", "source": "DEX 字符串池", "category": cat or "外网"})
-
-        # Public IPs
-        for ip in sorted(ips)[:50]:
-            items.append({"value": ip, "type": "ip", "source": "DEX 字符串池", "category": "公网"})
-
-        # Intranet IPs
-        for ip in sorted(intranet_ips)[:30]:
-            items.append({"value": ip, "type": "ip", "source": "DEX 字符串池", "category": "内网"})
-
-        # URLs
-        for url in sorted(urls)[:50]:
-            cat = "HTTP" if url.startswith("http://") else "HTTPS"
-            items.append({"value": url, "type": "url", "source": "DEX 字符串池", "category": cat})
-
-        # Separate lists for report breakdown
-        concern_count = len(http_urls) + len(intranet_ips)
         data = {
             "domain_count": len(domains),
-            "ip_count": len(ips),
+            "ip_count": len(ip_sources),
             "url_count": len(urls),
             "http_count": len(http_urls),
             "intranet_count": len(intranet_ips),
-            "domains": sorted(domains),
-            "public_ips": sorted(ips),
-            "intranet_ips": sorted(intranet_ips),
-            "urls": sorted(urls),
-            "http_urls": sorted(http_urls),
-            "items": items,
+            "domains": domains,
+            "public_ips": public_ips,
+            "intranet_ips": intranet_ips,
+            "urls": urls,
+            "http_urls": http_urls,
+            "domain_items": domain_items,
+            "ip_items": ip_items,
+            "url_items": url_items,
+            "concern_items": concern_items,
+            "network_attachment": attachment_path,
+            "display_limit": 100,
         }
-
-        iocs = []
-        for index, domain in enumerate(sorted(domains)[:100], start=1):
-            iocs.append(IOC(
-                ioc_id=f"IOC-DOMAIN-{index:04d}-{ctx.scan_id[:8]}",
-                type="domain",
-                value=domain,
-                category="network_asset",
-                source="dex_resource_native_string",
-                confidence=0.82,
-            ))
-        for index, url in enumerate(sorted(urls)[:100], start=1):
-            iocs.append(IOC(
-                ioc_id=f"IOC-URL-{index:04d}-{ctx.scan_id[:8]}",
-                type="url",
-                value=url,
-                category="http" if url.startswith("http://") else "https",
-                source="dex_resource_native_string",
-                confidence=0.88,
-            ))
-        for index, ip in enumerate(sorted(ips | intranet_ips)[:100], start=1):
-            iocs.append(IOC(
-                ioc_id=f"IOC-IP-{index:04d}-{ctx.scan_id[:8]}",
-                type="ip",
-                value=ip,
-                category="intranet" if ip in intranet_ips else "public",
-                source="dex_resource_native_string",
-                confidence=0.88,
-            ))
-
+        iocs = self._build_iocs(ctx, domains, urls, public_ips + intranet_ips, intranet_ips)
+        total_assets = len(domains) + len(ip_sources) + len(urls)
+        concern_count = len(concern_items)
         return ScanSection(
             section_id=self.section_id,
             section_name=self.section_name,
             status="done",
             data=data,
-            items_count=len(items),
-            summary=f"{len(domains)} 域名，{len(ips)+len(intranet_ips)} IP，{len(urls)} URL"
-            + (f"，⚠️ {concern_count} 个关注项" if concern_count else ""),
+            items_count=total_assets,
+            summary=(
+                f"{len(domains)} 域名，{len(ip_sources)} IP，{len(urls)} URL"
+                + (f"，{concern_count} 个 HTTP/内网关注项" if concern_count else "")
+            ),
             iocs=iocs,
+            artifacts=[artifact],
         )
+
+    @staticmethod
+    def _corpus(ctx: ScanContext) -> list[tuple[str, str]]:
+        corpus = [("classes*.dex", str(value)) for value in ctx.dex_strings]
+        corpus.extend(
+            (source, str(value))
+            for source, value in zip(ctx.resource_string_sources, ctx.resource_strings)
+        )
+        corpus.extend(("lib/*.so", str(value)) for value in ctx.native_strings)
+        return corpus
+
+    @staticmethod
+    def _clean_url(value: str) -> str:
+        return value.rstrip(".,;!?)]}'\"")
+
+    @classmethod
+    def _is_valid_domain(cls, domain: str, *, from_url: bool) -> bool:
+        if not domain or len(domain) > 253 or domain.startswith("."):
+            return False
+        labels = domain.lower().split(".")
+        if len(labels) < 2 or labels[-1] not in VALID_TLDS:
+            return False
+        if any(
+            not label
+            or len(label) > 63
+            or label.startswith("-")
+            or label.endswith("-")
+            or not re.fullmatch(r"[a-z0-9-]+", label)
+            for label in labels
+        ):
+            return False
+        if domain in FALSE_POSITIVE_DOMAINS:
+            return False
+        if not from_url:
+            if domain.startswith(FALSE_POSITIVE_PREFIXES):
+                return False
+            if labels[0] in REVERSED_NAMESPACE_PREFIXES:
+                return False
+            if labels[0] in SYSTEM_PROPERTY_PREFIXES:
+                return False
+            if labels[-1] in FILE_EXTENSIONS:
+                return False
+            if domain.startswith("lib") and labels[-1] == "so":
+                return False
+            if len(labels) >= 3 and labels[-1] == labels[-2]:
+                return False
+        return True
+
+    @staticmethod
+    def _is_intranet(ip: str) -> bool:
+        parts = [int(part) for part in ip.split(".")]
+        return (
+            parts[0] == 10
+            or (parts[0] == 172 and 16 <= parts[1] <= 31)
+            or (parts[0] == 192 and parts[1] == 168)
+            or parts[0] == 127
+            or (parts[0] == 169 and parts[1] == 254)
+        )
+
+    @staticmethod
+    def _domain_category(domain: str) -> str:
+        if any(domain == sdk or domain.endswith("." + sdk) for sdk in SDK_DOMAINS):
+            return "SDK"
+        if any(token in domain for token in ("debug", "staging", "test", "dev")):
+            return "调试"
+        return "外网"
+
+    @staticmethod
+    def _build_iocs(
+        ctx: ScanContext,
+        domains: list[str],
+        urls: list[str],
+        ips: list[str],
+        intranet_ips: list[str],
+    ) -> list[IOC]:
+        iocs = []
+        for index, value in enumerate(domains[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-DOMAIN-{index:04d}-{ctx.scan_id[:8]}",
+                type="domain",
+                value=value,
+                category="network_asset",
+                source="dex_resource_native_string",
+                confidence=0.86,
+            ))
+        for index, value in enumerate(urls[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-URL-{index:04d}-{ctx.scan_id[:8]}",
+                type="url",
+                value=value,
+                category="http" if value.startswith("http://") else "https",
+                source="dex_resource_native_string",
+                confidence=0.9,
+            ))
+        intranet = set(intranet_ips)
+        for index, value in enumerate(ips[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-IP-{index:04d}-{ctx.scan_id[:8]}",
+                type="ip",
+                value=value,
+                category="intranet" if value in intranet else "public",
+                source="dex_resource_native_string",
+                confidence=0.9,
+            ))
+        return iocs

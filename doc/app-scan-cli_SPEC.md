@@ -1,12 +1,12 @@
-# app-scan-cli SPEC v5.1：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
+# app-scan-cli SPEC v5.2：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
 
-> **版本**：v5.1.0
+> **版本**：v5.2.0
 > **项目名称**：`app-scan-cli`  
 > **定位**：面向 APK / AAB / APKS / XAPK / APKM 的本地优先安卓 App 侦察画像、风险线索归因、专题 Profile 分析 CLI  
 > **核心原则**：**通用基线必扫，Profile 只做追加、加权、编排、解释，不替代通用检测**  
 > **开发语言**：Python 3.11+  
 > **首发平台**：Windows，代码兼容 macOS / Linux  
-> **输出格式**：JSON + 自包含 HTML 报告，后续可扩展 Markdown / SARIF / CSV  
+> **输出格式**：JSON + HTML + 相对路径附件，后续可扩展 Markdown / SARIF / CSV
 > **默认模式**：静态分析；动态分析必须显式使用 `--dynamic` 启用  
 > **适用对象**：安全分析师、移动安全产品团队、反外挂团队、隐私合规团队、竞品与 SDK 研究团队、AI 编程助手开发任务输入
 
@@ -14,7 +14,7 @@
 
 ## 0. 文档目标
 
-本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.1 在 V5 的通用基线与 Profile 架构上补齐项目本地工具管理、加解密算法识别、代码安全能力扫描、Finding/Evidence/IOC 汇总和资源/Native 字符串采集。
+本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.2 在 V5.1 的工具管理与安全扫描基础上，重点增强 HTML 报告的文件树、网络资产分类、原始敏感值展示和全量附件交付。
 
 1. 报告目录必须支持二级、三级层级，便于查看完整扫描结构。
 2. 通用基线扫描必须足够丰富，不得因选择 Profile 而丢失基础维度。
@@ -23,14 +23,14 @@
 5. 外挂分析、游戏安全、隐私合规、金融、电商、社交、直播、Hybrid、SDK 供应链等常见 Profile 必须有明确侧重点。
 6. 每个风险或线索必须输出统一 `Finding`，并提供证据链 `Evidence`、置信度、规则 ID、来源位置、建议。
 
-### 0.1 V5.1 变更摘要
+### 0.1 V5.2 变更摘要
 
-- `init` 默认在项目根目录创建 `tools/` 并下载 dex2jar、Apktool、smali、jadx。
-- `sync --update-tools` 或 `sync --type tools` 才检查并更新工具，普通同步不更新工具。
-- 新增加解密算法、Cipher transformation、弱算法/弱配置和 Base64/Hex/JWT 编码线索识别。
-- 新增动态代码加载、命令执行、TLS 绕过、WebView 文件域访问、Native Hook/注入、设备标识和剪贴板能力扫描。
-- DEX、资源文本和 Native 可打印字符串统一进入网络、敏感信息、加解密和代码安全扫描语料。
-- 扫描器输出的 Finding、Evidence、IOC 统一汇总到顶层 JSON 和 HTML 报告。
+- 文件清单使用真实目录树区分目录和文件；`assets/`、`lib/` 默认递归展开，每层最多显示 100 项，完整数据写入附件。
+- 域名识别过滤 Java/Android 包名、系统属性和共享库文件名等伪域名；域名、IP、URL、HTTP/内网使用独立页签，每个维度最多显示 100 项。
+- 报告、Finding、Evidence 和附件一律保留原始值，不再提供或使用敏感信息脱敏参数。
+- 明文字符串分别展示全部可疑项与高危项，HTML 每页签最多显示 100 项；完整可疑结果和全量字符串使用相对路径附件交付。
+- 加解密编码线索显示原始值并输出完整附件；IOC、组件和 SDK 等长列表统一提高到 100 项并提示查看完整数据。
+- 报告 SHA-256、URL 和 IOC 不再做展示截断。
 - 每次功能修改必须升级版本号、同步 `doc/` 文档与原型，并在验证通过后提交 Git。
 
 ---
@@ -154,7 +154,13 @@ HTML 原型必须提供左侧多级目录：
 ```text
 reports/<scan_id>/
 ├── result.json                  # 主结果，包含 meta/target/summary/sections/findings/iocs/profiles
-├── report.html                  # 自包含 HTML 报告
+├── report.html                  # HTML 报告，附件链接均使用相对路径
+├── attachments/
+│   ├── file-manifest.json       # 完整目录和文件清单
+│   ├── network-assets.json      # 完整域名、IP、URL、HTTP/内网地址
+│   ├── sensitive-findings.json  # 完整可疑与高危明文信息
+│   ├── strings.txt              # 全量 DEX/资源/Native 字符串
+│   └── cryptography-encoded-values.json
 ├── raw/
 │   ├── manifest.xml             # 转换后的 AndroidManifest.xml
 │   ├── files.json               # 文件清单
@@ -174,7 +180,7 @@ reports/<scan_id>/
 
 ```json
 {
-  "schema_version": "5.1.0",
+  "schema_version": "5.2.0",
   "meta": {},
   "target": {},
   "scan_plan": {},
@@ -185,7 +191,8 @@ reports/<scan_id>/
   "iocs": [],
   "evidence_index": [],
   "tool_status": [],
-  "errors": []
+  "errors": [],
+  "attachments": []
 }
 ```
 
@@ -233,7 +240,6 @@ app-scan-cli scan <target> [OPTIONS]
 | `--force` | false | 覆盖已有报告 |
 | `--timeout INT` | 600 | 单样本最大扫描秒数 |
 | `--max-file-size MB` | 2048 | 最大输入文件大小 |
-| `--redact-secrets / --no-redact-secrets` | true | 报告中脱敏敏感信息 |
 | `--evidence-level basic|full` | basic | 证据输出详细程度 |
 
 示例：
@@ -380,7 +386,6 @@ src/app_scan_cli/
 └── utils/
     ├── safe_zip.py
     ├── hashing.py
-    ├── redact.py
     ├── logging.py
     ├── json_util.py
     └── time.py
@@ -504,7 +509,7 @@ class ScanContext:
 
 ## 7. 通用基线扫描体系
 
-通用基线是所有 Profile 的公共基础，必须默认执行。V5.1 将通用基线扩展为身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、网络、加解密、敏感信息、WebView、保护、App 类型和代码安全能力等维度。
+通用基线是所有 Profile 的公共基础，必须默认执行。V5.2 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、网络、加解密、敏感信息、WebView、保护、App 类型和代码安全能力等维度，并加强报告可复核性。
 
 ### 7.1 基础身份画像 `basic_identity`
 
@@ -886,7 +891,7 @@ class ScanContext:
 - HMAC、PBKDF2、HKDF、scrypt、Argon2、MD5、SHA-1、SHA-2。
 - Android Keystore、`KeyGenParameterSpec`、`KeyProperties`。
 - `AES/GCM/NoPadding`、`AES/ECB/PKCS5Padding`、`RSA/ECB/PKCS1Padding` 等 transformation。
-- Base64、Hex、JWT 等编码/封装线索，并输出长度、来源、脱敏预览、可打印率和熵等指标。
+- Base64、Hex、JWT 等编码/封装线索，并输出长度、来源、原始值、可打印率和熵等指标。
 
 重点 Finding：
 
@@ -920,15 +925,13 @@ class ScanContext:
 - 调试开关。
 - 测试账号。
 
-#### 7.12.2 脱敏策略
+#### 7.12.2 原始值与附件策略
 
-默认报告中必须脱敏：
-
-```text
-abcdef1234567890abcdef -> abcdef12****cdef
-```
-
-完整值仅保存在本地 evidence，且需要 `--evidence-level full --no-redact-secrets` 才输出。
+- 扫描结果、Finding、Evidence、JSON、HTML 和附件必须保留原始值，不允许掩码、替换或脱敏。
+- HTML 的“全部可疑”和“高危泄露”页签分别最多显示 100 项。
+- `attachments/sensitive-findings.json` 保存全部可疑与高危结果。
+- `attachments/strings.txt` 保存 DEX、资源和 Native 的全量字符串，并由 HTML 使用相对路径链接。
+- 超过 HTML 展示上限的其他章节应提供对应附件；暂未提供独立附件时至少链接 `result.json`。
 
 ### 7.13 WebView 与 Hybrid 画像 `webview_hybrid`
 
@@ -1004,7 +1007,7 @@ abcdef1234567890abcdef -> abcdef12****cdef
 ```yaml
 profile_id: cheat-analysis
 name: 外挂 / 修改器 / 破解包分析
-version: 5.1.0
+version: 5.2.0
 description: 面向游戏外挂、破解包、辅助工具、脚本自动化样本的专题分析 Profile。
 base_required: true
 app_type_hints:
@@ -1703,7 +1706,7 @@ tools/
 - 扫描结束清理。
 - 不执行 APK 内代码。
 - 动态分析必须用户显式开启。
-- 敏感信息默认脱敏。
+- 报告和附件保留原始检测值；报告目录必须限制访问权限并由使用者安全保管。
 
 ### 16.3 异常处理
 
@@ -1774,7 +1777,7 @@ tests/fixtures/
 4. Finding/Evidence 模型。
 5. Profile 机制基础版。
 6. `app-recon`、`cheat-analysis`、`privacy-compliance` 三个 Profile。
-7. JSON + HTML V5.1 报告。
+7. JSON + HTML + 相对路径附件 V5.2 报告。
 8. 测试样本与验收。
 
 ### 18.2 P1
@@ -1806,8 +1809,8 @@ tests/fixtures/
 5. 不要让任何 Profile 删除通用基线。
 6. 所有文件解压必须使用安全解压函数。
 7. 所有外部工具调用必须超时、捕获异常、记录 tool_status。
-8. HTML 报告必须自包含，不能依赖外部 CDN。
-9. 报告中的敏感信息默认脱敏。
+8. HTML 报告不能依赖外部 CDN；全量数据附件必须使用报告目录内的安全相对路径。
+9. 报告、Finding、Evidence 和附件中的检测值不得脱敏或掩码。
 10. 每个 High/Critical Finding 必须包含 evidence。
 11. 每次功能修改必须同步升级 `app_scan_cli/__init__.py`、`pyproject.toml` 和报告 schema 版本。
 12. 每次行为变化必须同步更新 `doc/app-scan-cli_SPEC.md` 与相关原型。
@@ -1815,9 +1818,9 @@ tests/fixtures/
 
 ---
 
-## 20. V5.1 设计结论
+## 20. V5.2 设计结论
 
-V5.1 的核心是：
+V5.2 的核心是：
 
 ```text
 完整通用基线能力
@@ -1825,6 +1828,12 @@ V5.1 的核心是：
 项目本地工具下载与显式更新
   +
 加解密与代码安全能力识别
+  +
+目录/文件可辨识的安全文件树
+  +
+低误报网络资产分类页签
+  +
+原始值展示与完整相对附件
   +
 多 Profile 专题分析能力
   +

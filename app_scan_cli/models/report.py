@@ -2,11 +2,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app_scan_cli.models.artifact import ScanArtifact
+
 
 @dataclass
 class ScanReport:
     """Top-level scan report matching the JSON schema."""
-    schema_version: str = "5.1.0"
+    schema_version: str = "5.2.0"
     meta: dict[str, Any] = field(default_factory=dict)
     target: dict[str, Any] = field(default_factory=dict)
     scan_plan: dict[str, Any] = field(default_factory=dict)
@@ -18,10 +20,17 @@ class ScanReport:
     evidence_index: list[dict[str, Any]] = field(default_factory=list)
     tool_status: list[dict[str, Any]] = field(default_factory=list)
     errors: list[dict[str, Any]] = field(default_factory=list)
+    attachments: list[dict[str, Any]] = field(default_factory=list)
+    artifact_payloads: list[ScanArtifact] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items()}
+        return {
+            k: v
+            for k, v in self.__dict__.items()
+            if k != "artifact_payloads"
+        }
 
     @classmethod
     def from_dict(cls, d: dict) -> "ScanReport":
-        return cls(**{k: v for k, v in d.items()})
+        known_fields = cls.__dataclass_fields__
+        return cls(**{k: v for k, v in d.items() if k in known_fields and k != "artifact_payloads"})

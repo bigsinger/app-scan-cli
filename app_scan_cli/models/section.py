@@ -5,6 +5,7 @@ from typing import Any
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding
 from app_scan_cli.models.ioc import IOC
+from app_scan_cli.models.artifact import ScanArtifact
 
 
 @dataclass
@@ -24,10 +25,11 @@ class ScanSection:
     findings: list[Finding] = field(default_factory=list, repr=False)
     evidence: list[Evidence] = field(default_factory=list, repr=False)
     iocs: list[IOC] = field(default_factory=list, repr=False)
+    artifacts: list[ScanArtifact] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
         return {
             k: v
             for k, v in self.__dict__.items()
-            if k not in {"findings", "evidence", "iocs"}
+            if k not in {"findings", "evidence", "iocs", "artifacts"}
         }

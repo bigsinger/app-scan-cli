@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>app-scan-cli 侦察报告 — {{ report.target.file_name }}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d1420;--panel:#162235;--panel2:#1c2b42;--panel3:#101a2a;--border:#2c405c;--text:#e6edf7;--muted:#8fa2bd;--accent:#00d4aa;--danger:#ff4d6d;--high:#ff8a3d;--med:#ffc145;--low:#65d38d;--info:#4fb3ff;--purple:#a78bfa;--link:#8bdcff}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.62}
+a{color:inherit;text-decoration:none}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:300px;background:#080f1a;border-right:1px solid var(--border);position:fixed;left:0;top:0;bottom:0;overflow-y:auto;padding:16px 14px;z-index:20}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.brand{font-weight:800;color:#fff;font-size:16px;display:flex;align-items:center;gap:6px}
+.subtitle{color:var(--muted);font-size:11px;margin:2px 0 16px}
+.nav-title{font-size:11px;color:#fff;font-weight:700;margin:14px 0 4px;padding:5px 8px;background:#101b2c;border-radius:6px;text-transform:uppercase;letter-spacing:.5px}
+.nav a{display:block;color:#b8c7dc;border-radius:5px;padding:4px 8px;font-size:12.5px;margin:1px 0;transition:all .15s}
+.nav a:hover{background:#14243b;color:var(--accent)}
+.nav .lv2{padding-left:18px;color:#a9bad2}
+.nav .lv3{padding-left:36px;color:#8fa2bd;font-size:11.5px}
+.main{margin-left:300px;width:calc(100% - 300px)}
+.header{padding:28px 34px;background:linear-gradient(135deg,#111d2f,#183653 55%,#142a3c);border-bottom:1px solid var(--border)}
+.header h1{font-size:23px;margin-bottom:8px}
+.header .meta{display:flex;flex-wrap:wrap;gap:10px 20px;color:var(--muted);font-size:12.5px}
+.header .meta strong{color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pill,.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid transparent}
+.chip{border-color:var(--border);background:#0f1b2d;color:#cfe0f5}
+.green{background:rgba(0,212,170,.12);color:var(--accent);border-color:rgba(0,212,170,.25)}
+.red{background:rgba(255,77,109,.13);color:var(--danger);border-color:rgba(255,77,109,.25)}
+.orange{background:rgba(255,138,61,.13);color:var(--high);border-color:rgba(255,138,61,.25)}
+.blue{background:rgba(79,179,255,.13);color:var(--info);border-color:rgba(79,179,255,.25)}
+.purple{background:rgba(167,139,250,.13);color:var(--purple);border-color:rgba(167,139,250,.25)}
+.summary{display:grid;grid-template-columns:repeat(8,1fr);background:var(--panel2);border-bottom:1px solid var(--border);margin:0}
+.sum-item{text-align:center;padding:14px 8px;border-right:1px solid var(--border)}.sum-item:last-child{border-right:none}
+.sum-num{font-size:22px;font-weight:700;color:#fff;line-height:1.2}
+.sum-label{font-size:11px;color:var(--muted);margin-top:1px}
+.content{padding:20px 28px 60px}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;overflow:hidden;transition:border-color .2s}
+.section:hover{border-color:var(--accent)}
+.section-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;cursor:pointer;user-select:none}
+.section-head h2{font-size:15px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}
+.section-head .icon{font-size:16px}
+.section-body{padding:4px 18px 16px;border-top:1px solid var(--border)}
+.section-body.hidden{display:none}
+.subsection{margin-top:14px;border:1px solid var(--border);border-radius:6px;padding:12px;background:var(--panel3)}
+.subsection h3{font-size:13px;color:#fff;font-weight:600;margin-bottom:8px}
+.subsection h3 .badge{font-size:10px;font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;padding:7px 8px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+td{padding:6px 8px;border-bottom:1px solid rgba(42,64,85,.35);vertical-align:top;word-break:break-all}
+tr:last-child td{border-bottom:none}
+.mono{font-family:"SF Mono","Fira Code","Consolas",monospace;font-size:12px}
+.muted{color:var(--muted)}
+.grid{display:grid;gap:8px;margin-top:10px}
+.grid.two{grid-template-columns:1fr 1fr}
+.grid.three{grid-template-columns:1fr 1fr 1fr}
+.grid.four{grid-template-columns:repeat(4,1fr)}
+.mini{background:var(--panel3);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center}
+.mini .n{font-size:20px;font-weight:700;color:#fff}
+.mini .l{font-size:11px;color:var(--muted);margin-top:1px}
+.sev{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;font-weight:600}
+.sev.critical{background:rgba(255,77,109,.15);color:var(--danger)}
+.sev.high{background:rgba(255,138,61,.15);color:var(--high)}
+.sev.medium{background:rgba(255,193,69,.15);color:var(--med)}
+.sev.low{background:rgba(101,211,141,.15);color:var(--low)}
+.sev.info{background:rgba(79,179,255,.15);color:var(--info)}
+.note{padding:12px;background:var(--panel3);border:1px solid var(--border);border-radius:6px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.warnnote{border-color:rgba(255,138,61,.25);background:rgba(255,138,61,.06)}
+.file-tree{font-family:"SF Mono","Fira Code",monospace;font-size:12px;line-height:1.7;margin-top:8px}
+.file-tree .dir{color:var(--info)}.file-tree .file{color:var(--text-dim)}
+.file-tree .indent{padding-left:20px}
+.finding{border:1px solid var(--border);border-radius:6px;margin:8px 0;padding:12px;background:var(--panel3)}
+.finding.critical{border-color:rgba(255,77,109,.35)}
+.finding.high{border-color:rgba(255,138,61,.35)}
+.finding-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.finding-head strong{font-size:13px;color:#fff}
+.finding-body{font-size:12px;color:var(--muted);line-height:1.55}
+.evidence{background:var(--panel);padding:6px 10px;border-radius:4px;margin-top:6px;font-family:monospace;font-size:11px;color:var(--muted);border:1px solid var(--border)}
+.chain{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.step{flex:1;min-width:160px;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--panel3);position:relative}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--bg);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.step-card strong{font-size:12px;color:#fff;display:block;margin-bottom:2px}
+.step-card span{font-size:11px}
+.profile-band{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;margin-top:8px}
+.profile-box{border:1px solid var(--border);border-radius:6px;padding:12px;background:var(--panel3)}
+.profile-box h3{font-size:13px;color:#fff;margin-bottom:6px}
+.footer{text-align:center;padding:24px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)}
+.toolbar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:200px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text);font-size:13px}
+.toolbar input::placeholder{color:var(--muted)}
+.toolbar .btn{padding:5px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
+.toolbar .btn:hover{background:var(--panel);border-color:var(--accent)}
+@media(max-width:1100px){.sidebar{display:none}.main{margin-left:0;width:100%}.summary{grid-template-columns:repeat(4,1fr)}.grid.four{grid-template-columns:1fr 1fr}.profile-band,.grid.two,.grid.three{grid-template-columns:1fr}.content{padding:14px}.header{padding:20px 16px}}
+@media print{.sidebar,.toolbar{display:none}.main{margin-left:0;width:100%}body{background:#fff;color:#111}.section,.subsection{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}.header{background:#fff;color:#111}.muted{color:#555}.summary{background:#fff}.sum-item{border-color:#ddd}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand">🔍 app-scan-cli V5</div>
+  <div class="subtitle">通用基线 + Profile 增强包</div>
+  <nav class="nav" id="sidebar-nav">
+    <div class="nav-title">1. 扫描总览</div>
+    <a href="#overview" class="lv2">1.1 报告头部</a>
+    <a href="#scan-plan" class="lv2">1.2 扫描计划</a>
+    <a href="#risk-summary" class="lv2">1.3 风险摘要</a>
+    <div class="nav-title">2. 通用基线画像</div>
+    <a href="#basic_identity" class="lv2">2.1 基本信息</a>
+    <a href="#signature" class="lv2">2.2 签名信息</a>
+    <a href="#manifest_security" class="lv2">2.3 Manifest 安全</a>
+    <a href="#permissions" class="lv2">2.4 权限信息</a>
+    <a href="#components" class="lv2">2.5 四大组件</a>
+{% set comps = report.sections.get('components', {}).get('data', {}) %}
+{% if comps.get('activities', {}).get('count', 0) > 0 %}
+    <a href="#components" class="lv3">2.5.1 Activity</a>
+{% endif %}
+{% if comps.get('services', {}).get('count', 0) > 0 %}
+    <a href="#components" class="lv3">2.5.2 Service</a>
+{% endif %}
+{% if comps.get('receivers', {}).get('count', 0) > 0 %}
+    <a href="#components" class="lv3">2.5.3 Receiver</a>
+{% endif %}
+{% if comps.get('providers', {}).get('count', 0) > 0 %}
+    <a href="#components" class="lv3">2.5.4 Provider</a>
+{% endif %}
+    <a href="#file_manifest" class="lv2">2.6 文件清单</a>
+    <a href="#third_party_sdk" class="lv2">2.7 三方 SDK</a>
+    <a href="#packer" class="lv2">2.8 加固检测</a>
+    <a href="#network" class="lv2">2.9 域名与 IP</a>
+    <a href="#plaintext" class="lv2">2.10 明文字符串</a>
+    <a href="#webview" class="lv2">2.11 WebView</a>
+    <a href="#app_type" class="lv2">2.12 App 类型识别</a>
+{% set ns = report.profiles|length %}
+{% if ns > 0 %}
+    <div class="nav-title">3. Profile 专题</div>
+    <a href="#profiles" class="lv2">3.1 Profile 选择</a>
+{% for pid in report.profiles %}
+{% if pid == 'cheat-analysis' %}
+    <a href="#cheat" class="lv2">3.2 外挂分析</a>
+{% elif pid == 'game-security' %}
+    <a href="#game" class="lv2">3.3 游戏安全</a>
+{% elif pid == 'privacy-compliance' %}
+    <a href="#privacy" class="lv2">3.4 隐私合规</a>
+{% endif %}
+{% endfor %}
+{% endif %}
+    <div class="nav-title">4. 动态与结果</div>
+    <a href="#dynamic" class="lv2">4.1 动态分析</a>
+    <a href="#findings" class="lv2">4.2 Findings</a>
+    <a href="#ioc" class="lv2">4.3 IOC</a>
+    <a href="#advice" class="lv2">4.4 总结建议</a>
+  </nav>
+</aside>
+<main class="main">
+<header class="header" id="overview">
+  <h1>🔍 app-scan-cli 侦察画像报告 <span class="pill green">v5</span></h1>
+  <div class="meta">
+    <span>📱 应用：<strong>{{ report.target.file_name }}</strong></span>
+{% set basic = report.sections.get('basic_identity', {}).get('data', {}) %}
+    <span>📦 包名：<strong class="mono">{{ basic.get('package_name', '—') }}</strong></span>
+    <span>🔖 版本：<strong>{{ basic.get('version_name', '—') }}({{ basic.get('version_code', '—') }})</strong></span>
+    <span>📏 大小：<strong>{{ (report.target.file_size / 1048576)|round(1) }} MB</strong></span>
+    <span>🧬 SHA256：<strong class="mono">{{ (report.target.file_hash.sha256 or '—')[:16] }}...</strong></span>
+    <span>📅 时间：<strong>{{ report.meta.scan_time }}</strong></span>
+    <span>🆔 Scan ID：<strong class="mono">{{ report.meta.scan_id }}</strong></span>
+  </div>
+  <div class="chips">
+    <span class="pill green">Common Baseline</span>
+{% for pid in report.profiles %}
+    <span class="pill {{ 'red' if pid == 'cheat-analysis' else 'blue' if pid == 'game-security' else 'purple' if pid == 'sdk-supply-chain' else 'orange' }}">{{ pid }}</span>
+{% endfor %}
+  </div>
+</header>
+<section class="summary" id="risk-summary">
+  <div class="sum-item"><div class="sum-num">{{ report.sections|length }}</div><div class="sum-label">扫描维度</div></div>
+  <div class="sum-item"><div class="sum-num" style="color:var(--accent)">{{ report.summary.completed }}</div><div class="sum-label">已完成</div></div>
+  <div class="sum-item"><div class="sum-num" style="color:var(--danger)">{{ report.summary.errors }}</div><div class="sum-label">错误</div></div>
+{% set finding_sev = {'critical': 0, 'high': 0, 'medium': 0} %}
+{% for f in report.findings %}
+{% set _ = finding_sev.__setitem__(f.severity, finding_sev.get(f.severity, 0) + 1) %}
+{% endfor %}
+  <div class="sum-item"><div class="sum-num" style="color:var(--danger)">{{ finding_sev.get('critical', 0) }}</div><div class="sum-label">Critical</div></div>
+  <div class="sum-item"><div class="sum-num" style="color:var(--high)">{{ finding_sev.get('high', 0) }}</div><div class="sum-label">High</div></div>
+  <div class="sum-item"><div class="sum-num" style="color:var(--med)">{{ finding_sev.get('medium', 0) }}</div><div class="sum-label">Medium</div></div>
+{% set sdk_data = report.sections.get('third_party_sdk', {}).get('data', {}) %}
+  <div class="sum-item"><div class="sum-num">{{ sdk_data.get('sdk_count', 0) }}</div><div class="sum-label">SDK</div></div>
+{% set net_data = report.sections.get('network', {}).get('data', {}) %}
+  <div class="sum-item"><div class="sum-num">{{ net_data.get('domain_count', 0) + net_data.get('ip_count', 0) + net_data.get('url_count', 0) }}</div><div class="sum-label">网络资产</div></div>
+</section>
+<div class="content">
+<div class="toolbar">
+  <input id="searchInput" placeholder="搜索 Finding / 域名 / SO / 类名 / 权限...">
+  <button class="btn" onclick="filterSev('critical')">Critical</button>
+  <button class="btn" onclick="filterSev('high')">High</button>
+  <button class="btn" onclick="filterSev('')">全部</button>
+  <button class="btn" onclick="window.print()">🖨 打印</button>
+</div>
+
+<!-- Scan Plan -->
+<section class="section" id="scan-plan">
+  <div class="section-head"><h2><span class="icon">📋</span> 1.2 扫描计划</h2><span class="pill green">Baseline 完整</span></div>
+  <div class="section-body">
+    <div class="grid two">
+      <div class="mini"><div class="n">{{ report.sections|length }}</div><div class="l">总扫描维度</div></div>
+      <div class="mini"><div class="n" style="color:var(--accent)">{{ report.summary.completed }}</div><div class="l">已完成</div></div>
+    </div>
+    <table style="margin-top:10px">
+      <tr><th>来源</th><th>维度数</th><th>说明</th></tr>
+      <tr><td>Common Baseline</td><td>{{ report.sections|length }}</td><td>基础身份、签名、Manifest、权限、组件、SDK、网络、敏感信息等</td></tr>
+      <tr><td>App Type Enhancer</td><td>—</td><td>根据 App 类型自动追加</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2.1 基本信息 -->
+<section class="section" id="basic_identity">
+  <div class="section-head"><h2><span class="icon">📋</span> 2.1 基本信息</h2><span class="pill green">完成 · {{ report.sections.get('basic_identity', {}).get('items_count', 0) }} 项</span></div>
+  <div class="section-body">
+    <div class="grid four">
+      <div class="mini"><div class="n">{{ "%.1f"|format(report.target.file_size / 1048576) }}MB</div><div class="l">文件大小</div></div>
+      <div class="mini"><div class="n">{{ basic.get('dex_count', '—') }}</div><div class="l">DEX 文件</div></div>
+      <div class="mini"><div class="n">{{ basic.get('so_count', '—') }}</div><div class="l">SO 文件</div></div>
+      <div class="mini"><div class="n">{{ basic.get('native_archs', ['—'])|length }}</div><div class="l">ABI 架构</div></div>
+    </div>
+    <table style="margin-top:14px">
+      <tr><th>项目</th><th>详情</th><th>来源</th></tr>
+      <tr><td>包名</td><td class="mono">{{ basic.get('package_name', '—') }}</td><td>AndroidManifest.xml</td></tr>
+      <tr><td>应用名</td><td>{{ basic.get('app_name', '—') }}</td><td>resources.arsc</td></tr>
+      <tr><td>版本名称</td><td>{{ basic.get('version_name', '—') }}</td><td>Manifest</td></tr>
+      <tr><td>版本号</td><td>{{ basic.get('version_code', '—') }}</td><td>Manifest</td></tr>
+      <tr><td>最低 SDK</td><td>{{ basic.get('min_sdk', '—') }}</td><td>uses-sdk</td></tr>
+      <tr><td>目标 SDK</td><td>{{ basic.get('target_sdk', '—') }}</td><td>uses-sdk</td></tr>
+      <tr><td>编译 SDK</td><td>{{ basic.get('compile_sdk', '—') }}</td><td>aapt2</td></tr>
+      <tr><td>Application 类</td><td class="mono">{{ basic.get('application_class', '—') }}</td><td>Manifest</td></tr>
+      <tr><td>启动 Activity</td><td class="mono">{{ basic.get('launch_activity', '—') }}</td><td>intent-filter MAIN/LAUNCHER</td></tr>
+      <tr><td>allowBackup</td><td>{% if basic.get('allow_backup', 'false') == 'true' %}<span class="sev medium">true</span>{% else %}<span class="sev low">false</span>{% endif %}</td><td>Manifest</td></tr>
+      <tr><td>原生架构</td><td>{% for a in basic.get('native_archs', []) %}<span class="chip">{{ a }}</span> {% endfor %}</td><td>lib/</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2.2 签名信息 -->
+<section class="section" id="signature">
+  <div class="section-head"><h2><span class="icon">🔏</span> 2.2 签名信息</h2><span class="pill green">完成</span></div>
+  <div class="section-body">
+    <table>
+      <tr><th>项目</th><th>结果</th><th>关注点</th></tr>
+{% set sig = report.sections.get('signature', {}).get('data', {}) %}
+      <tr><td>V1 签名</td><td>{% if sig.get('v1', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>兼容旧系统</td></tr>
+      <tr><td>V2 签名</td><td>{% if sig.get('v2', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>完整性保护</td></tr>
+      <tr><td>V3 签名</td><td>{% if sig.get('v3', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>支持 key rotation</td></tr>
+      <tr><td>签名算法</td><td>{{ sig.get('signature_algorithm', '—') }}</td><td>—</td></tr>
+      <tr><td>签发者</td><td>{{ sig.get('signer_subject', '—') }}</td><td>—</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2.3 Manifest 安全 -->
+<section class="section" id="manifest_security">
+  <div class="section-head"><h2><span class="icon">🛡️</span> 2.3 Manifest 安全画像</h2><span class="pill orange">{{ report.sections.get('manifest_security', {}).get('data', {}).get('concern_count', 0) }} 个关注项</span></div>
+  <div class="section-body">
+    <table>
+      <tr><th>属性</th><th>值</th><th>评级</th><th>说明</th></tr>
+{% for key, check in report.sections.get('manifest_security', {}).get('data', {}).get('checks', {}).items() %}
+      <tr>
+        <td>{{ key }}</td>
+        <td>{{ check.value }}</td>
+        <td><span class="sev {{ check.severity }}">{{ check.severity }}</span></td>
+        <td style="color:var(--muted)">{% if key == 'debuggable' %}调试开关{% elif key == 'allow_backup' %}允许备份{% elif key == 'uses_cleartext_traffic' %}明文流量{% else %}安全配置{% endif %}</td>
+      </tr>
+{% endfor %}
+    </table>
+  </div>
+</section>
+
+<!-- 2.4 权限信息 -->
+<section class="section" id="permissions">
+  <div class="section-head"><h2><span class="icon">🔑</span> 2.4 权限信息</h2><span class="pill orange">{{ report.sections.get('permissions', {}).get('items_count', 0) }} 项</span></div>
+  <div class="section-body">
+{% set perm_data = report.sections.get('permissions', {}).get('data', {}) %}
+{% set counts = perm_data.get('counts', {}) %}
+    <div class="grid four">
+      <div class="mini"><div class="n">{{ counts.get('total', 0) }}</div><div class="l">权限总数</div></div>
+      <div class="mini"><div class="n" style="color:var(--high)">{{ counts.get('dangerous', 0) }}</div><div class="l">危险权限</div></div>
+      <div class="mini"><div class="n" style="color:var(--danger)">{{ counts.get('special', 0) }}</div><div class="l">特殊/高敏</div></div>
+      <div class="mini"><div class="n">{{ counts.get('normal', 0) }}</div><div class="l">普通权限</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>权限名</th><th>等级</th><th>说明</th></tr>
+{% for p in perm_data.get('permissions', [])[:15] %}
+      <tr>
+        <td class="mono">{{ p.name }}</td>
+        <td><span class="sev {{ 'high' if p.protection_level == 'dangerous' else 'critical' if p.protection_level == 'special' else 'info' }}">{{ p.protection_level }}</span></td>
+        <td style="color:var(--muted);font-size:12px">{{ p.name.split('.')[-1] if '.' in p.name else p.name }}</td>
+      </tr>
+{% endfor %}
+{% if perm_data.get('permissions', [])|length > 15 %}
+      <tr><td colspan="3" style="text-align:center;color:var(--muted);font-size:12px">还有 {{ perm_data.get('permissions', [])|length - 15 }} 项…</td></tr>
+{% endif %}
+    </table>
+  </div>
+</section>
+
+<!-- 2.5 四大组件 -->
+<section class="section" id="components">
+  <div class="section-head"><h2><span class="icon">🧩</span> 2.5 四大组件与暴露面</h2><span class="pill orange">{{ report.sections.get('components', {}).get('summary', '') }}</span></div>
+  <div class="section-body">
+{% set comp_data = report.sections.get('components', {}).get('data', {}) %}
+    <div class="grid four">
+      <div class="mini" id="activity"><div class="n">{{ comp_data.get('activities', {}).get('count', 0) }}</div><div class="l">Activity</div></div>
+      <div class="mini" id="service"><div class="n">{{ comp_data.get('services', {}).get('count', 0) }}</div><div class="l">Service</div></div>
+      <div class="mini" id="receiver"><div class="n">{{ comp_data.get('receivers', {}).get('count', 0) }}</div><div class="l">Receiver</div></div>
+      <div class="mini" id="provider"><div class="n">{{ comp_data.get('providers', {}).get('count', 0) }}</div><div class="l">Provider</div></div>
+    </div>
+{% for key, label in [('activities', 'Activity'), ('services', 'Service'), ('receivers', 'Receiver'), ('providers', 'Provider')] %}
+{% set items = comp_data.get(key, {}).get('items', []) %}
+{% if items %}
+    <div class="subsection"><h3>2.5.{{ loop.index }} {{ label }} / Deep Link</h3>
+    <table><tr><th>名称</th><th>导出</th><th>Intent / Scheme</th><th>风险</th></tr>
+{% for item in items[:8] %}
+      <tr>
+        <td class="mono">{{ item.name }}</td>
+        <td>{% if item.exported == 'true' %}<span class="sev medium">true</span>{% else %}<span class="sev low">false</span>{% endif %}</td>
+        <td style="color:var(--muted);font-size:12px">{% for f in item.get('intent_filters', [])[:2] %}{% for d in f.get('data', [])[:2] %}{{ d.scheme }}://{{ d.host }}{{ d.path }} {% endfor %}{% endfor %}</td>
+        <td>{% if item.exported == 'true' %}<span class="sev {{ 'high' if key == 'providers' else 'medium' }}">关注</span>{% else %}<span class="sev info">Info</span>{% endif %}</td>
+      </tr>
+{% endfor %}
+    </table></div>
+{% endif %}
+{% endfor %}
+  </div>
+</section>
+
+<!-- 2.6 文件清单 -->
+<section class="section" id="file_manifest">
+  <div class="section-head"><h2><span class="icon">📂</span> 2.6 文件清单</h2><span class="pill green">{{ report.sections.get('file_manifest', {}).get('data', {}).get('total_files', 0) }} 文件</span></div>
+  <div class="section-body">
+{% set file_data = report.sections.get('file_manifest', {}).get('data', {}) %}
+    <div class="grid four">
+      <div class="mini"><div class="n">{{ file_data.get('total_files', 0) }}</div><div class="l">文件总数</div></div>
+      <div class="mini"><div class="n">{{ file_data.get('dex_count', 0) }}</div><div class="l">DEX</div></div>
+      <div class="mini"><div class="n">{{ file_data.get('so_count', 0) }}</div><div class="l">SO</div></div>
+      <div class="mini"><div class="n" style="color:var(--high)">{{ file_data.get('script_config_count', 0) }}</div><div class="l">脚本/配置</div></div>
+    </div>
+    <div class="file-tree" style="margin-top:14px">
+{% for dir, count in file_data.get('dir_summary', {}).items() %}
+      <div><span class="dir">📁 {{ dir }}/</span> <span class="muted">{{ count }} files</span></div>
+{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- 2.7 三方 SDK -->
+<section class="section" id="third_party_sdk">
+  <div class="section-head"><h2><span class="icon">📦</span> 2.7 三方 SDK / 供应链画像</h2><span class="pill blue">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('sdk_count', 0) }} 个 SDK</span></div>
+  <div class="section-body">
+{% set sdk_items = report.sections.get('third_party_sdk', {}).get('data', {}).get('items', []) %}
+    <div class="grid three">
+      <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('sdk_count', 0) }}</div><div class="l">SDK 识别数</div></div>
+      <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('total_matches', 0) }}</div><div class="l">总匹配数</div></div>
+      <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('category_summary', {})|length }}</div><div class="l">SDK 类别</div></div>
+    </div>
+    <table style="margin-top:10px">
+      <tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>证据</th></tr>
+{% for item in sdk_items[:20] %}
+      <tr>
+        <td>{{ item.label }}</td>
+        <td>{% set cat = item.category %}{% if cat == '支付' %}<span class="pill orange">💰 {{ cat }}</span>{% elif cat == '推送' %}<span class="pill blue">📬 {{ cat }}</span>{% elif cat == '广告' %}<span class="pill red">📢 {{ cat }}</span>{% elif cat == '框架' %}<span class="pill green">⚡ {{ cat }}</span>{% elif cat == '安全' %}<span class="pill purple">🛡️ {{ cat }}</span>{% else %}<span class="chip">{{ cat }}</span>{% endif %}</td>
+        <td><span class="chip">{{ item.match_types }}</span></td>
+        <td class="mono" style="font-size:11px">{{ item.examples[:2]|join(', ') }}</td>
+      </tr>
+{% endfor %}
+    </table>
+  </div>
+</section>
+
+<!-- 2.8 加固检测 -->
+<section class="section" id="packer">
+  <div class="section-head"><h2><span class="icon">🛡️</span> 2.8 加固 / 混淆 / 反分析</h2><span class="pill orange">{{ report.sections.get('packer', {}).get('summary', '')[:40] }}</span></div>
+  <div class="section-body">
+{% set pack = report.sections.get('packer', {}).get('data', {}) %}
+    <div class="grid two">
+      <table>
+        <tr><th>项目</th><th>结果</th></tr>
+        <tr><td>壳类型</td><td>{% if pack.get('packer_detected', []) %}<span class="pill red">{{ pack.packer_name }}</span>{% else %}<span class="pill blue">未命中已知加固</span>{% endif %}</td></tr>
+        <tr><td>DEX 保护</td><td>{{ pack.get('dex_protection', '—') }}</td></tr>
+        <tr><td>SO stripped</td><td>{{ pack.get('so_stripped', '—') }}</td></tr>
+        <tr><td>反调试</td><td>{% if pack.get('anti_debug') %}<span class="sev high">检测到线索</span>{% else %}<span class="sev low">未发现</span>{% endif %}</td></tr>
+        <tr><td>反 Hook</td><td>{% if pack.get('anti_hook') %}<span class="sev medium">字符串引用</span>{% else %}<span class="sev low">未发现</span>{% endif %}</td></tr>
+      </table>
+      <div class="note warnnote">检测覆盖 <strong>{{ pack.get('covered_packer_count', 0) }}</strong> 种加固类型：腾讯、360、梆梆、网易易盾、爱加密、几维、顶像、蚂蚁、阿里聚安全、娜迦、百度、通付盾、海云安等</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2.9 域名与 IP -->
+<section class="section" id="network">
+  <div class="section-head"><h2><span class="icon">🌐</span> 2.9 域名与 IP</h2><span class="pill orange">{{ report.sections.get('network', {}).get('items_count', 0) }} 条</span></div>
+  <div class="section-body">
+{% set net = report.sections.get('network', {}).get('data', {}) %}
+    <div class="grid four">
+      <div class="mini"><div class="n">{{ net.get('domain_count', 0) }}</div><div class="l">域名</div></div>
+      <div class="mini"><div class="n">{{ net.get('ip_count', 0) }}</div><div class="l">IP 地址</div></div>
+      <div class="mini"><div class="n">{{ net.get('url_count', 0) }}</div><div class="l">URL</div></div>
+      <div class="mini"><div class="n" style="color:var(--high)">{{ net.get('http_count', 0) }}</div><div class="l">HTTP/内网</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>值</th><th>类型</th><th>来源</th><th>说明</th></tr>
+{% for item in net.get('items', [])[:15] %}
+      <tr>
+        <td class="mono" style="font-size:12px">{{ item.value[:60] }}{% if item.value|length > 60 %}…{% endif %}</td>
+        <td>{% if item.type == 'domain' %}<span class="chip">🌐 域名</span>{% elif item.type == 'ip' %}<span class="chip">📟 IP</span>{% else %}<span class="chip">🔗 URL</span>{% endif %}</td>
+        <td style="color:var(--muted);font-size:12px">{{ item.source }}</td>
+        <td>{% if item.category == 'HTTP' %}<span class="sev medium">HTTP</span>{% elif item.category == '内网' %}<span class="sev high">内网</span>{% elif item.category == 'SDK' %}<span class="chip green">SDK</span>{% elif item.category == '调试' %}<span class="sev medium">调试</span>{% else %}<span style="color:var(--muted)">{{ item.type }}</span>{% endif %}</td>
+      </tr>
+{% endfor %}
+    </table>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+{% if net.get('domains') %}
+      <span class="chip">🌐 域名: {{ net.domains|length }}</span>
+{% endif %}
+{% if net.get('public_ips') %}
+      <span class="chip">📟 公网 IP: {{ net.public_ips|length }}</span>
+{% endif %}
+{% if net.get('intranet_ips') %}
+      <span class="chip red">🏠 内网 IP: {{ net.intranet_ips|length }}</span>
+{% endif %}
+{% if net.get('urls') %}
+      <span class="chip">🔗 URL: {{ net.urls|length }}</span>
+{% endif %}
+{% if net.get('http_urls') %}
+      <span class="chip orange">⚠️ HTTP: {{ net.http_urls|length }}</span>
+{% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- 2.10 明文字符串 -->
+<section class="section" id="plaintext">
+  <div class="section-head"><h2><span class="icon">📝</span> 2.10 明文字符串 / 敏感信息</h2><span class="pill orange">{{ report.sections.get('plaintext', {}).get('data', {}).get('suspicious_count', 0) }} 项</span></div>
+  <div class="section-body">
+{% set pt = report.sections.get('plaintext', {}).get('data', {}) %}
+    <div class="grid three">
+      <div class="mini"><div class="n">{{ pt.get('total_strings', 0) }}</div><div class="l">总字符串数</div></div>
+      <div class="mini"><div class="n" style="color:var(--high)">{{ pt.get('suspicious_count', 0) }}</div><div class="l">可疑项</div></div>
+{% set high_count = pt.get('suspicious_items', [])|selectattr('severity', 'equalto', 'high')|list|length %}
+      <div class="mini"><div class="n" style="color:var(--danger)">{{ high_count }}</div><div class="l">高危泄露</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>类型</th><th>等级</th><th>内容</th></tr>
+{% for item in pt.get('suspicious_items', []) %}
+      <tr>
+        <td><span class="sev {{ 'high' if item.severity == 'high' else 'medium' }}">{{ item.type }}</span></td>
+        <td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td>
+        <td class="mono" style="font-size:12px;word-break:break-all;max-width:500px">{{ item.content }}</td>
+      </tr>
+{% else %}
+      <tr><td colspan="3" style="text-align:center;color:var(--accent)">✅ 未发现可疑字符串</td></tr>
+{% endfor %}
+    </table>
+{% if pt.get('strings_dump_path') %}
+    <div class="note" style="margin-top:10px;font-size:12px">
+      📄 全量字符串已导出至: <code class="mono" style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px">{{ pt.strings_dump_path }}</code>
+    </div>
+{% endif %}
+  </div>
+</section>
+
+<!-- 2.11 WebView -->
+<section class="section" id="webview">
+  <div class="section-head"><h2><span class="icon">🌍</span> 2.11 WebView / Hybrid 分析</h2><span class="pill orange">{{ report.sections.get('webview', {}).get('items_count', 0) }} 关注项</span></div>
+  <div class="section-body">
+{% set wv = report.sections.get('webview', {}).get('data', {}) %}
+    <table>
+      <tr><th>项目</th><th>结果</th><th>风险</th></tr>
+      <tr><td>JavaScript</td><td>{% if wv.get('javascript_enabled') %}enabled{% else %}未启用{% endif %}</td><td>{% if wv.get('javascript_enabled') %}<span class="sev medium">Medium</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
+      <tr><td>addJavascriptInterface</td><td class="mono">{{ wv.get('javascript_interfaces', [])|join(', ') or '未发现' }}</td><td>{% if wv.get('javascript_interfaces', []) %}<span class="sev high">High</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
+      <tr><td>Mixed Content</td><td>{{ '允许' if wv.get('mixed_content_allowed') else '未启用' }}</td><td>{% if wv.get('mixed_content_allowed') %}<span class="sev medium">Medium</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
+      <tr><td>file access</td><td>{{ '开启' if wv.get('file_access_enabled') else '未发现' }}</td><td><span class="sev low">Low</span></td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2.12 App 类型 -->
+<section class="section" id="app_type">
+  <div class="section-head"><h2><span class="icon">🏷️</span> 2.12 App 类型识别</h2><span class="pill purple">{{ report.sections.get('app_type', {}).get('items_count', 0) }} 类型</span></div>
+  <div class="section-body">
+{% set at = report.sections.get('app_type', {}).get('data', {}) %}
+    <table>
+      <tr><th>检测类型</th><th>置信度</th><th>证据</th></tr>
+{% for t in at.get('detected_types', []) %}
+      <tr>
+        <td><span class="chip">{{ t.type }}</span></td>
+        <td>{{ "%.0f"|format(t.confidence * 100) }}%</td>
+        <td style="color:var(--muted);font-size:12px">{{ t.evidence|join(', ') }}</td>
+      </tr>
+{% endfor %}
+    </table>
+  </div>
+</section>
+
+<!-- 3. Profile 专题 -->
+{% if report.profiles %}
+<section class="section" id="profiles">
+  <div class="section-head"><h2><span class="icon">📊</span> 3.1 Profile 专题分析总览</h2><span class="pill purple">{{ report.profiles|length }} 个 Profile</span></div>
+  <div class="section-body">
+    <table><tr><th>Profile</th><th>说明</th></tr>
+{% for pid in report.profiles %}
+      <tr><td><span class="chip {{ 'red' if pid == 'cheat-analysis' else 'blue' }}">{{ pid }}</span></td><td style="color:var(--muted);font-size:12px">{% if pid == 'cheat-analysis' %}Hook、注入、脚本、悬浮窗、自动点击{% elif pid == 'game-security' %}游戏引擎、资源、热更新{% elif pid == 'privacy-compliance' %}权限、SDK、隐私策略{% else %}通用增强{% endif %}</td></tr>
+{% endfor %}
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- 4.2 Findings -->
+<section class="section" id="findings">
+  <div class="section-head"><h2><span class="icon">🚨</span> 4.2 重点 Findings 与证据</h2><span class="pill red">{{ report.findings|length }} 个</span></div>
+  <div class="section-body">
+{% for f in report.findings %}
+    <div class="finding {{ f.severity }}" data-sev="{{ f.severity }}">
+      <div class="finding-head"><strong>{{ f.finding_id }}：{{ f.title }}</strong><span class="sev {{ f.severity }}">{{ f.severity }}</span></div>
+      <div class="finding-body">{{ f.description }}<div class="evidence mono">{% if f.location %}Location: {{ f.location.file }} / {{ f.location.path }}{% endif %}</div></div>
+    </div>
+{% else %}
+    <div class="note" style="text-align:center;color:var(--accent)">✅ 未发现安全关注项</div>
+{% endfor %}
+  </div>
+</section>
+
+<!-- IOC -->
+<section class="section" id="ioc">
+  <div class="section-head"><h2><span class="icon">🎯</span> 4.3 IOC / 可复核线索</h2><span class="pill purple">{{ report.iocs|length }} 条</span></div>
+  <div class="section-body">
+    <table><tr><th>类型</th><th>值</th><th>来源</th></tr>
+{% for ioc in report.iocs[:20] %}
+      <tr><td><span class="chip">{{ ioc.type }}</span></td><td class="mono" style="font-size:12px">{{ ioc.value[:50] }}{% if ioc.value|length > 50 %}…{% endif %}</td><td style="color:var(--muted)">{{ ioc.source }}</td></tr>
+{% else %}
+      <tr><td colspan="3" style="text-align:center;color:var(--muted)">暂无 IOC 数据</td></tr>
+{% endfor %}
+    </table>
+  </div>
+</section>
+
+<!-- 建议 -->
+<section class="section" id="advice">
+  <div class="section-head"><h2><span class="icon">💡</span> 4.4 总结与建议</h2><span class="pill green">可交付摘要</span></div>
+  <div class="section-body">
+    <div class="note">该样本已完成 {{ report.summary.completed }}/{{ report.summary.total_sections }} 个维度扫描，共发现 {{ report.findings|length }} 个 finding。{% if finding_sev.get('critical') %}建议优先处理 Critical 等级项。{% endif %}</div>
+  </div>
+</section>
+</div>
+<footer class="footer">app-scan-cli V5 · 自包含 HTML · 通用基线 + Profile 增强包</footer>
+</main>
+</div>
+<script>
+const search=document.getElementById('searchInput');
+if(search){search.addEventListener('input',function(){const q=this.value.toLowerCase();document.querySelectorAll('.section,.finding').forEach(function(el){el.classList.toggle('hidden',q&&!el.innerText.toLowerCase().includes(q))})})}
+function filterSev(sev){document.querySelectorAll('.finding').forEach(function(el){el.classList.toggle('hidden',sev&&el.dataset.sev!==sev)})}
+document.querySelectorAll('.section-head').forEach(function(h){h.addEventListener('click',function(){var b=this.nextElementSibling;if(b&&b.classList)b.classList.toggle('hidden')})});
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+"""Scanner registry — import all scanners for registration."""
+from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.basic_info import BasicInfoScanner
+from app_scan_cli.scanners.baseline.signature import SignatureScanner
+from app_scan_cli.scanners.baseline.manifest_security import ManifestSecurityScanner
+from app_scan_cli.scanners.baseline.permissions import PermissionsScanner
+from app_scan_cli.scanners.baseline.components import ComponentsScanner
+from app_scan_cli.scanners.baseline.file_manifest import FileManifestScanner
+from app_scan_cli.scanners.baseline.sdk_detector import SDKDetectorScanner
+from app_scan_cli.scanners.baseline.packer import PackerScanner
+from app_scan_cli.scanners.baseline.network import NetworkScanner
+from app_scan_cli.scanners.baseline.plaintext import PlaintextScanner
+from app_scan_cli.scanners.baseline.webview import WebViewScanner
+from app_scan_cli.scanners.baseline.app_type import AppTypeScanner
+
+COMMON_SCANNERS = [
+    BasicInfoScanner,
+    SignatureScanner,
+    ManifestSecurityScanner,
+    PermissionsScanner,
+    ComponentsScanner,
+    FileManifestScanner,
+    SDKDetectorScanner,
+    PackerScanner,
+    NetworkScanner,
+    PlaintextScanner,
+    WebViewScanner,
+    AppTypeScanner,
+]

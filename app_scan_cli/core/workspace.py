@@ -1,0 +1,69 @@
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+import os, shutil, uuid, json
+from datetime import datetime, timezone
+
+
+# Project root: app_scan_cli/ is directly under project root
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+class Workspace:
+    """Manage scan data under project-relative directories.
+    
+    Data directory: <project_root>/data/    (rules, db, cache)
+    Reports directory: <project_root>/reports/  (scan results)
+    """
+
+    def __init__(self, home_dir: str | Path | None = None):
+        """home_dir is deprecated — kept for backward compat.
+        Now uses project-relative paths by default."""
+        if home_dir:
+            self.data_dir = Path(home_dir)
+            self.reports_dir = self.data_dir / "reports"
+        else:
+            self.data_dir = _PROJECT_ROOT / "data"
+            self.reports_dir = _PROJECT_ROOT / "reports"
+        self._ensure_dirs()
+
+    def _ensure_dirs(self):
+        for d in ["cache", "cache/temp", "cache/rules", "db", "logs"]:
+            (self.data_dir / d).mkdir(parents=True, exist_ok=True)
+        self.reports_dir.mkdir(parents=True, exist_ok=True)
+
+    def create_workspace(self) -> Path:
+        """Create a unique workspace for a scan."""
+        ws_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+        ws_dir = self.data_dir / "cache/temp" / ws_id
+        ws_dir.mkdir(parents=True, exist_ok=True)
+        subdirs = ["unpack", "evidence", "raw"]
+        for sd in subdirs:
+            (ws_dir / sd).mkdir(exist_ok=True)
+        return ws_dir
+
+    def clean_workspace(self, ws_dir: Path):
+        """Remove a workspace."""
+        if ws_dir.exists():
+            shutil.rmtree(str(ws_dir))
+
+    def get_db_path(self) -> Path:
+        return self.data_dir / "db" / "app-scan-cli.db"
+
+    def get_config_path(self) -> Path:
+        return self.data_dir / "config.yaml"
+
+    def get_cache_dir(self) -> Path:
+        return self.data_dir / "cache"
+
+    def get_rules_cache_dir(self) -> Path:
+        d = self.data_dir / "cache/rules"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def get_reports_dir(self) -> Path:
+        return self.reports_dir
+
+    @staticmethod
+    def project_root() -> Path:
+        return _PROJECT_ROOT

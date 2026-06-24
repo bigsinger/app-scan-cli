@@ -1,12 +1,19 @@
 from __future__ import annotations
 from pathlib import Path
-from typing import Any
-import os, shutil, uuid, json
+import shutil
+import uuid
 from datetime import datetime, timezone
 
 
-# Project root: app_scan_cli/ is directly under project root
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+def _discover_project_root() -> Path:
+    """Use the source checkout root, or the caller's cwd for an installed wheel."""
+    source_root = Path(__file__).resolve().parent.parent.parent
+    if (source_root / "pyproject.toml").exists():
+        return source_root
+    return Path.cwd().resolve()
+
+
+_PROJECT_ROOT = _discover_project_root()
 
 
 class Workspace:
@@ -63,6 +70,12 @@ class Workspace:
 
     def get_reports_dir(self) -> Path:
         return self.reports_dir
+
+    def get_tools_dir(self) -> Path:
+        """Return the project-level managed tools directory."""
+        tools_dir = _PROJECT_ROOT / "tools"
+        tools_dir.mkdir(parents=True, exist_ok=True)
+        return tools_dir
 
     @staticmethod
     def project_root() -> Path:

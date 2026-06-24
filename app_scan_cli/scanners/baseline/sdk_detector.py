@@ -97,7 +97,7 @@ class SDKDetectorScanner(BaseScanner):
         try:
             from app_scan_cli.db.session import get_connection
             from app_scan_cli.core.workspace import Workspace
-            ws = Workspace()
+            ws = Workspace(ctx.options.get("_data_dir"))
             db = ws.get_db_path()
             if db.exists():
                 conn = get_connection(db)

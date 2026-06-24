@@ -1,6 +1,8 @@
 from __future__ import annotations
 from pathlib import Path
 
+from app_scan_cli.utils.logging import configure_androguard_logging
+
 
 class ResourceParser:
     """Resolve Android resource references to actual values."""
@@ -14,8 +16,7 @@ class ResourceParser:
             return app_name
 
         try:
-            import logging
-            logging.getLogger("androguard").setLevel(logging.ERROR)
+            configure_androguard_logging()
             from androguard.core.apk import APK
             ag_apk = APK(str(apk_path))
             name = ag_apk.get_app_name()

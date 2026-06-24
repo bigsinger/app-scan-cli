@@ -21,6 +21,8 @@ class SignatureScanner(BaseScanner):
             "signer_cert_sha1": cert.get("sha1", ""),
             "signer_subject": cert.get("subject", ""),
             "is_debug_cert": "false",
+            "degraded": bool(sig.get("error")),
+            "degraded_reason": sig.get("error", ""),
         }
 
         # Determine if debug cert
@@ -29,13 +31,14 @@ class SignatureScanner(BaseScanner):
             # Debug certs typically have known fingerprints — skip for now
             pass
 
-        status = "done" if data["v1"] != "unknown" else "error"
-
         return ScanSection(
             section_id=self.section_id,
             section_name=self.section_name,
-            status=status,
+            status="done",
             data=data,
             items_count=8,
-            summary=f"V1: {data['v1']}, V2: {data['v2']}, V3: {data['v3']}",
+            summary=(
+                f"V1: {data['v1']}, V2: {data['v2']}, V3: {data['v3']}"
+                + (f"（降级: {data['degraded_reason']}）" if data["degraded"] else "")
+            ),
         )

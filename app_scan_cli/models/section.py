@@ -2,6 +2,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app_scan_cli.models.evidence import Evidence
+from app_scan_cli.models.finding import Finding
+from app_scan_cli.models.ioc import IOC
+
 
 @dataclass
 class ScanSection:
@@ -17,6 +21,13 @@ class ScanSection:
     data: dict[str, Any] = field(default_factory=dict)
     finding_refs: list[str] = field(default_factory=list)
     error: str = ""
+    findings: list[Finding] = field(default_factory=list, repr=False)
+    evidence: list[Evidence] = field(default_factory=list, repr=False)
+    iocs: list[IOC] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items()}
+        return {
+            k: v
+            for k, v in self.__dict__.items()
+            if k not in {"findings", "evidence", "iocs"}
+        }

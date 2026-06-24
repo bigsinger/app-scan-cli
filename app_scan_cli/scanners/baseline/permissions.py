@@ -1,7 +1,8 @@
 from __future__ import annotations
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
-from app_scan_cli.models.finding import Finding
+from app_scan_cli.models.finding import Finding, FindingLocation
+from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.scanners.base import BaseScanner
 
 
@@ -26,12 +27,13 @@ class PermissionsScanner(BaseScanner):
     def scan(self, ctx: ScanContext) -> ScanSection:
         perms = ctx.manifest.get("permissions", [])
         findings = []
+        evidence = []
         dangerous_count = 0
         special_count = 0
         normal_count = 0
 
         perm_list = []
-        for p in perms:
+        for index, p in enumerate(perms, start=1):
             name = p.get("name", "")
             short = name.rsplit(".", 1)[-1].lower() if "." in name else name.lower()
             if short in DANGEROUS:
@@ -51,11 +53,28 @@ class PermissionsScanner(BaseScanner):
             })
 
             if level == "special":
+                suffix = f"{index:04d}"
+                evidence_id = f"EVID-PERM-SPECIAL-{suffix}-{ctx.scan_id[:8]}"
+                evidence.append(Evidence(
+                    evidence_id=evidence_id,
+                    type="manifest_node",
+                    source_file="AndroidManifest.xml",
+                    extractor=self.__class__.__name__,
+                    snippet=f'<uses-permission android:name="{name}" />',
+                    matched_pattern=name,
+                    confidence=0.95,
+                ))
                 findings.append(Finding(
-                    finding_id=f"FIND-PERM-SPECIAL-{ctx.scan_id[:8]}",
+                    finding_id=f"FIND-PERM-SPECIAL-{suffix}-{ctx.scan_id[:8]}",
                     title=f"特殊权限: {name}",
                     description=f"应用声明了特殊权限 {name}，需要额外审核。",
                     severity="high", category="permissions", source="static_manifest",
+                    rule_id="manifest.permission.special",
+                    rule_version="2026.06.24",
+                    location=FindingLocation(file="AndroidManifest.xml", path="uses-permission"),
+                    evidence=[evidence_id],
+                    recommendation="确认权限与核心功能的必要性，并在运行时按最小权限原则申请和解释用途。",
+                    masvs=["MASVS-PRIVACY"],
                 ))
 
         data = {
@@ -81,4 +100,6 @@ class PermissionsScanner(BaseScanner):
             data=data,
             items_count=len(perms),
             summary=summary,
+            findings=findings,
+            evidence=evidence,
         )

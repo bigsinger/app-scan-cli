@@ -1,7 +1,9 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-import hashlib, zipfile, os, shutil
+import hashlib
+import os
+import zipfile
 
 
 class ApkParser:
@@ -47,6 +49,49 @@ class ApkParser:
                 "ext": Path(info.filename).suffix.lower(),
             })
         return results
+
+    def collect_text_entries(
+        self,
+        *,
+        max_file_size: int = 1_000_000,
+        max_total_size: int = 12_000_000,
+    ) -> list[dict[str, str]]:
+        """Collect text from resources/assets to improve URL, secret, and crypto scans."""
+        text_exts = {
+            ".xml", ".json", ".js", ".html", ".htm", ".txt", ".properties",
+            ".conf", ".config", ".ini", ".yaml", ".yml", ".lua", ".py", ".sh",
+        }
+        results: list[dict[str, str]] = []
+        total = 0
+        archive = self.open()
+        for info in archive.infolist():
+            if info.is_dir() or info.file_size <= 0 or info.file_size > max_file_size:
+                continue
+            if Path(info.filename).suffix.lower() not in text_exts:
+                continue
+            if total + info.file_size > max_total_size:
+                break
+            try:
+                raw = archive.read(info)
+            except (KeyError, RuntimeError, zipfile.BadZipFile):
+                continue
+            if raw.count(b"\x00") > max(4, len(raw) // 20):
+                continue
+            text = self._decode_text(raw)
+            if not text.strip():
+                continue
+            total += info.file_size
+            results.append({"source": info.filename, "text": text})
+        return results
+
+    @staticmethod
+    def _decode_text(raw: bytes) -> str:
+        for encoding in ("utf-8", "utf-16", "gb18030", "latin-1"):
+            try:
+                return raw.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        return ""
 
     def extract_to(self, dest_dir: Path):
         """Extract entire APK to dest_dir safely."""

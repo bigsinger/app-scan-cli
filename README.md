@@ -1,6 +1,6 @@
 # app-scan-cli
 Android App Reconnaissance & Profile Analysis CLI  
-V5 — Common Baseline + Profile Enhancement Pack
+V5.1 — Managed Toolset + Crypto/Code Security Baseline + Profile Enhancement Pack
 
 ## Install
 
@@ -11,11 +11,14 @@ pip install -e ".[dev]"
 ## Quick Start
 
 ```bash
-# Initialize data directory
+# Initialize data directory and download tools into ./tools
 app-scan-cli init
 
 # Sync SDK rules from LibChecker-Rules
 app-scan-cli sync --type sdk
+
+# Explicitly check and update the project-local toolset
+app-scan-cli sync --update-tools
 
 # Scan an APK
 app-scan-cli scan sample.apk
@@ -29,8 +32,13 @@ app-scan-cli scan sample.apk --profile cheat-analysis --profile game-security --
 | Command | Description |
 |---------|-------------|
 | `scan` | Scan APK/AAB for reconnaissance |
-| `init` | Initialize data directory & database |
-| `sync` | Sync rules (sdk, apptype, profiles) |
+| `init` | Initialize data/database and download dex2jar, Apktool, smali, jadx |
+| `sync` | Sync rules; tools update only with `--update-tools` or `--type tools` |
 | `doctor` | Check environment & tools |
 | `profile` | List/show profile definitions |
 | `report` | Render/manage reports |
+
+The common baseline includes manifest, permissions, components, SDKs, network
+assets, secrets, cryptography/encoding, WebView, protection, app type, dynamic
+code loading, command execution, TLS bypass, Native Hook/injection, and privacy
+API indicators. Findings include evidence and remediation guidance.

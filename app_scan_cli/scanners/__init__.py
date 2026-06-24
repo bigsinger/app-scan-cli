@@ -9,9 +9,11 @@ from app_scan_cli.scanners.baseline.file_manifest import FileManifestScanner
 from app_scan_cli.scanners.baseline.sdk_detector import SDKDetectorScanner
 from app_scan_cli.scanners.baseline.packer import PackerScanner
 from app_scan_cli.scanners.baseline.network import NetworkScanner
+from app_scan_cli.scanners.baseline.cryptography import CryptographyScanner
 from app_scan_cli.scanners.baseline.plaintext import PlaintextScanner
 from app_scan_cli.scanners.baseline.webview import WebViewScanner
 from app_scan_cli.scanners.baseline.app_type import AppTypeScanner
+from app_scan_cli.scanners.baseline.code_security import CodeSecurityScanner
 
 COMMON_SCANNERS = [
     BasicInfoScanner,
@@ -23,7 +25,9 @@ COMMON_SCANNERS = [
     SDKDetectorScanner,
     PackerScanner,
     NetworkScanner,
+    CryptographyScanner,
     PlaintextScanner,
     WebViewScanner,
     AppTypeScanner,
+    CodeSecurityScanner,
 ]

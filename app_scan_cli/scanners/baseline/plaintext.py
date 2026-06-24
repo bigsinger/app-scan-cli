@@ -3,7 +3,8 @@ import re, json, os
 from pathlib import Path
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
-from app_scan_cli.models.finding import Finding
+from app_scan_cli.models.finding import Finding, FindingLocation
+from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.scanners.base import BaseScanner
 
 SENSITIVE_CATEGORIES = {
@@ -44,7 +45,7 @@ class PlaintextScanner(BaseScanner):
     section_name = "明文字符串 / 敏感信息"
 
     def scan(self, ctx: ScanContext) -> ScanSection:
-        strings = ctx.dex_strings
+        strings = ctx.dex_strings + ctx.resource_strings + ctx.native_strings
         suspicious = []
         matched_set = set()
 
@@ -68,23 +69,32 @@ class PlaintextScanner(BaseScanner):
                         if m and s not in matched_set:
                             matched_set.add(s)
                             sev = "high" if category in ("API Key / Token", "Password / Credential", "Private Key / Certificate") else "medium"
+                            content = s[:120] + "..." if len(s) > 120 else s
+                            matched_text = m.group(0)[:80]
+                            if ctx.options.get("redact_secrets", True):
+                                content = self._redact(content, matched_text)
+                                matched_text = self._mask(matched_text)
                             suspicious.append({
                                 "type": category,
                                 "severity": sev,
-                                "content": s[:120] + "..." if len(s) > 120 else s,
-                                "match": m.group(0)[:50],
+                                "content": content,
+                                "match": matched_text,
                             })
                 except re.error:
                     pass
 
-        # Save full string dump to file (all unique strings, not just suspicious)
+        # Full dumps may contain secrets, so only emit them when explicitly requested.
         string_dump_path = None
-        if ctx.workspace_dir:
+        allow_full_dump = (
+            ctx.options.get("evidence_level") == "full"
+            and not ctx.options.get("redact_secrets", True)
+        )
+        if ctx.workspace_dir and allow_full_dump:
             try:
                 dump_dir = ctx.workspace_dir
                 string_dump_path = str(dump_dir / "strings_dump.txt")
                 with open(string_dump_path, "w", encoding="utf-8", errors="replace") as f:
-                    f.write(f"# DEX 字符串池全量导出\n")
+                    f.write("# DEX/资源/Native 字符串全量导出\n")
                     f.write(f"# APK: {ctx.target_path}\n")
                     f.write(f"# 总字符串数: {len(strings)}\n")
                     f.write(f"# 可疑项: {len(suspicious)}\n")
@@ -103,6 +113,39 @@ class PlaintextScanner(BaseScanner):
             "has_secrets": len(suspicious) > 0,
             "strings_dump_path": string_dump_path,
         }
+        findings = []
+        evidence = []
+        for index, item in enumerate(
+            (entry for entry in suspicious if entry["severity"] == "high"),
+            start=1,
+        ):
+            if index > 20:
+                break
+            evidence_id = f"EVID-PLAINTEXT-{index:04d}-{ctx.scan_id[:8]}"
+            evidence.append(Evidence(
+                evidence_id=evidence_id,
+                type="string_match",
+                source_file="DEX/resources/native",
+                extractor=self.__class__.__name__,
+                snippet=item["content"][:160],
+                matched_pattern=item["match"],
+                redacted=True,
+                confidence=0.82,
+            ))
+            findings.append(Finding(
+                finding_id=f"FIND-PLAINTEXT-{index:04d}-{ctx.scan_id[:8]}",
+                title=f"发现疑似明文敏感信息: {item['type']}",
+                description="在静态字符串语料中发现疑似凭据或密钥，需要结合代码上下文人工复核。",
+                severity="high",
+                confidence=0.82,
+                category="sensitive_information",
+                rule_id="plaintext.suspected_secret",
+                source="static_string",
+                location=FindingLocation(file="DEX/resources/native", path=item["type"]),
+                evidence=[evidence_id],
+                recommendation="移除客户端硬编码凭据，改用服务端短期令牌或 Android Keystore，并轮换已暴露密钥。",
+                cwe=["CWE-798"],
+            ))
 
         return ScanSection(
             section_id=self.section_id,
@@ -112,4 +155,18 @@ class PlaintextScanner(BaseScanner):
             items_count=len(suspicious),
             summary=f"{len(suspicious)} 项可疑"
             + (f"（{sum(1 for s in suspicious if s['severity'] == 'high')} 项高危）" if any(s['severity'] == 'high' for s in suspicious) else ""),
+            findings=findings,
+            evidence=evidence,
         )
+
+    @classmethod
+    def _redact(cls, content: str, matched_text: str) -> str:
+        if matched_text and matched_text in content:
+            return content.replace(matched_text, cls._mask(matched_text), 1)
+        return content
+
+    @staticmethod
+    def _mask(value: str) -> str:
+        if len(value) <= 8:
+            return "*" * len(value)
+        return f"{value[:4]}****{value[-4:]}"

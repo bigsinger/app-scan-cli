@@ -22,9 +22,13 @@ class ScanContext:
     dex_classes: list[str] = field(default_factory=list)
     dex_methods: list[str] = field(default_factory=list)
     dex_strings: list[str] = field(default_factory=list)
+    resource_strings: list[str] = field(default_factory=list)
+    resource_string_sources: list[str] = field(default_factory=list)
     native_libs: list[dict[str, Any]] = field(default_factory=list)
+    native_strings: list[str] = field(default_factory=list)
     resources: list[dict[str, Any]] = field(default_factory=list)
     signature: dict[str, Any] = field(default_factory=dict)
+    target: dict[str, Any] = field(default_factory=dict)
 
     # Scan plan
     app_types: list[str] = field(default_factory=list)

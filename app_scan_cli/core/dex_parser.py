@@ -2,6 +2,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app_scan_cli.utils.logging import configure_androguard_logging
+
 
 class DexParser:
     """Parse DEX files: class names, method signatures, string pool."""
@@ -14,8 +16,7 @@ class DexParser:
 
     def parse_apk(self, apk_path: str | Path) -> dict[str, Any]:
         """Parse all DEX files in APK using androguard."""
-        import logging
-        logging.getLogger("androguard").setLevel(logging.ERROR)
+        configure_androguard_logging()
 
         try:
             from androguard.core.apk import APK as AGuardAPK

@@ -2,6 +2,7 @@ from __future__ import annotations
 import re
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
+from app_scan_cli.models.ioc import IOC
 from app_scan_cli.scanners.base import BaseScanner
 
 # Strict URL pattern — must have scheme
@@ -142,7 +143,7 @@ class NetworkScanner(BaseScanner):
     section_name = "域名与 IP"
 
     def scan(self, ctx: ScanContext) -> ScanSection:
-        strings = ctx.dex_strings
+        strings = ctx.dex_strings + ctx.resource_strings + ctx.native_strings
         domains: set[str] = set()
         ips: set[str] = set()
         intranet_ips: set[str] = set()
@@ -240,6 +241,35 @@ class NetworkScanner(BaseScanner):
             "items": items,
         }
 
+        iocs = []
+        for index, domain in enumerate(sorted(domains)[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-DOMAIN-{index:04d}-{ctx.scan_id[:8]}",
+                type="domain",
+                value=domain,
+                category="network_asset",
+                source="dex_resource_native_string",
+                confidence=0.82,
+            ))
+        for index, url in enumerate(sorted(urls)[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-URL-{index:04d}-{ctx.scan_id[:8]}",
+                type="url",
+                value=url,
+                category="http" if url.startswith("http://") else "https",
+                source="dex_resource_native_string",
+                confidence=0.88,
+            ))
+        for index, ip in enumerate(sorted(ips | intranet_ips)[:100], start=1):
+            iocs.append(IOC(
+                ioc_id=f"IOC-IP-{index:04d}-{ctx.scan_id[:8]}",
+                type="ip",
+                value=ip,
+                category="intranet" if ip in intranet_ips else "public",
+                source="dex_resource_native_string",
+                confidence=0.88,
+            ))
+
         return ScanSection(
             section_id=self.section_id,
             section_name=self.section_name,
@@ -248,4 +278,5 @@ class NetworkScanner(BaseScanner):
             items_count=len(items),
             summary=f"{len(domains)} 域名，{len(ips)+len(intranet_ips)} IP，{len(urls)} URL"
             + (f"，⚠️ {concern_count} 个关注项" if concern_count else ""),
+            iocs=iocs,
         )

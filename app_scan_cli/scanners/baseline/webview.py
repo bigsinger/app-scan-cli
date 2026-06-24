@@ -1,7 +1,8 @@
 from __future__ import annotations
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
-from app_scan_cli.models.finding import Finding
+from app_scan_cli.models.finding import Finding, FindingLocation
+from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.scanners.base import BaseScanner
 
 
@@ -34,12 +35,29 @@ class WebViewScanner(BaseScanner):
                     bridge_names.append(m2.group(1))
 
         findings = []
+        evidence = []
         if js_interface:
+            evidence_id = f"EVID-WEBVIEW-JSBRIDGE-{ctx.scan_id[:8]}"
+            evidence.append(Evidence(
+                evidence_id=evidence_id,
+                type="dex_string",
+                source_file="classes*.dex",
+                extractor=self.__class__.__name__,
+                snippet=str(js_interface[0])[:240],
+                matched_pattern="addJavascriptInterface",
+                confidence=0.9,
+            ))
             findings.append(Finding(
                 finding_id=f"FIND-WEBVIEW-JSBRIDGE-{ctx.scan_id[:8]}",
                 title="WebView addJavascriptInterface 检测",
                 description=f"发现 JavaScript 桥接接口: {', '.join(bridge_names) if bridge_names else '多个'}",
                 severity="high", category="webview", source="static_dex",
+                rule_id="webview.javascript_interface",
+                rule_version="2026.06.24",
+                location=FindingLocation(file="classes*.dex", path="addJavascriptInterface"),
+                evidence=[evidence_id],
+                recommendation="仅向受信任页面暴露最小化接口，校验来源，并避免在低版本 Android 上暴露敏感能力。",
+                cwe=["CWE-749"],
             ))
 
         data = {
@@ -59,4 +77,6 @@ class WebViewScanner(BaseScanner):
             data=data,
             items_count=len([k for k, v in data.items() if isinstance(v, bool) and v]),
             summary=f"{concern} 个关注项" if concern else "未使用 WebView 或配置安全",
+            findings=findings,
+            evidence=evidence,
         )

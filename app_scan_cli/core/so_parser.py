@@ -14,6 +14,7 @@ class SoParser:
 
     def __init__(self):
         self.libs: list[dict[str, Any]] = []
+        self.strings: list[str] = []
 
     def scan_apk(self, apk_parser, temp_dir: Path) -> list[dict[str, Any]]:
         """Scan all .so files in APK lib/ directories."""
@@ -21,6 +22,8 @@ class SoParser:
         so_files = [f for f in all_files if f["name"].startswith("lib/") and f["ext"] == ".so"]
 
         libs = []
+        native_strings: list[str] = []
+        archive = apk_parser.open()
         for f in so_files:
             name = Path(f["name"]).name
             # Parse ABI from path: lib/arm64-v8a/xxx.so
@@ -33,8 +36,19 @@ class SoParser:
                 "abi": abi,
                 "size": f["size"],
             })
+            if f["size"] <= 20_000_000 and len(native_strings) < 30_000:
+                try:
+                    raw = archive.read(f["name"])
+                    matches = re.findall(rb"[\x20-\x7e]{4,}", raw)
+                    native_strings.extend(
+                        item.decode("ascii", errors="ignore")
+                        for item in matches[:5000]
+                    )
+                except (KeyError, RuntimeError):
+                    pass
 
         self.libs = libs
+        self.strings = native_strings[:30_000]
         return libs
 
     def extract_strings_from_so(self, so_path: str | Path, min_len: int = 4) -> list[str]:

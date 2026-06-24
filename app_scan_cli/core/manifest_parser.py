@@ -43,14 +43,14 @@ class ManifestParser:
 
     def get_text(self, path: str) -> str:
         """Get inner text of an element."""
-        elem = self.root.find(path) if self.root else None
+        elem = self.root.find(path) if self.root is not None else None
         return elem.text if elem is not None else ""
 
     # ---- Structured data ----
 
     def get_basic_info(self) -> dict[str, Any]:
         """Package, version, app name, etc."""
-        if not self.root:
+        if self.root is None:
             return {}
         app = self.root.find("application")
         return {
@@ -68,7 +68,7 @@ class ManifestParser:
 
     def get_sdk_info(self) -> dict[str, Any]:
         """minSdk, targetSdk, compileSdk."""
-        if not self.root:
+        if self.root is None:
             return {}
         sdk = self.root.find("uses-sdk")
         return {
@@ -80,7 +80,11 @@ class ManifestParser:
     def get_permissions(self) -> list[dict[str, Any]]:
         """All <uses-permission> entries."""
         perms = []
-        for elem in (self.root.findall("uses-permission") if self.root else []):
+        for elem in (
+            self.root.findall("uses-permission")
+            if self.root is not None
+            else []
+        ):
             name = self._attr(elem, "name")
             max_sdk = self._attr(elem, "maxSdkVersion")
             perms.append({"name": name, "max_sdk": max_sdk})
@@ -89,7 +93,7 @@ class ManifestParser:
     def get_components(self) -> dict[str, Any]:
         """Activity, Service, Receiver, Provider lists."""
         comps = {"activities": [], "services": [], "receivers": [], "providers": []}
-        if not self.root:
+        if self.root is None:
             return comps
         app = self.root.find("application")
         if app is None:
@@ -124,7 +128,7 @@ class ManifestParser:
     def get_meta_data(self) -> list[dict[str, Any]]:
         """All <meta-data> entries."""
         metas = []
-        if not self.root:
+        if self.root is None:
             return metas
         app = self.root.find("application")
         if app is None:
@@ -139,11 +143,18 @@ class ManifestParser:
 
     def get_features(self) -> list[str]:
         """<uses-feature> names."""
-        return [self._attr(e, "name") for e in (self.root.findall("uses-feature") if self.root else [])]
+        return [
+            self._attr(e, "name")
+            for e in (
+                self.root.findall("uses-feature")
+                if self.root is not None
+                else []
+            )
+        ]
 
     def get_launch_activity(self) -> str:
         """Find the LAUNCHER activity."""
-        if not self.root:
+        if self.root is None:
             return ""
         app = self.root.find("application")
         if app is None:

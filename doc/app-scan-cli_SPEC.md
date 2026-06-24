@@ -1,6 +1,6 @@
-# app-scan-cli SPEC v5：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
+# app-scan-cli SPEC v5.1：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
 
-> **版本**：v5.0.0  
+> **版本**：v5.1.0
 > **项目名称**：`app-scan-cli`  
 > **定位**：面向 APK / AAB / APKS / XAPK / APKM 的本地优先安卓 App 侦察画像、风险线索归因、专题 Profile 分析 CLI  
 > **核心原则**：**通用基线必扫，Profile 只做追加、加权、编排、解释，不替代通用检测**  
@@ -14,7 +14,7 @@
 
 ## 0. 文档目标
 
-本文档用于指导 AI 编程助手或开发人员从零构建 `app-scan-cli`。V5 版本将 V2 的完整通用检测维度、V3 的 Profile 机制、V4 的“通用基线必扫 + Profile 追加/加权”结构进一步融合，并补齐以下关键缺口：
+本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.1 在 V5 的通用基线与 Profile 架构上补齐项目本地工具管理、加解密算法识别、代码安全能力扫描、Finding/Evidence/IOC 汇总和资源/Native 字符串采集。
 
 1. 报告目录必须支持二级、三级层级，便于查看完整扫描结构。
 2. 通用基线扫描必须足够丰富，不得因选择 Profile 而丢失基础维度。
@@ -22,6 +22,16 @@
 4. 报告原型必须吸收早期 `report-prototype.html` 的基础信息、签名、权限、组件、文件清单、SDK、加固、域名、明文字符串、App 类型等展示内容。
 5. 外挂分析、游戏安全、隐私合规、金融、电商、社交、直播、Hybrid、SDK 供应链等常见 Profile 必须有明确侧重点。
 6. 每个风险或线索必须输出统一 `Finding`，并提供证据链 `Evidence`、置信度、规则 ID、来源位置、建议。
+
+### 0.1 V5.1 变更摘要
+
+- `init` 默认在项目根目录创建 `tools/` 并下载 dex2jar、Apktool、smali、jadx。
+- `sync --update-tools` 或 `sync --type tools` 才检查并更新工具，普通同步不更新工具。
+- 新增加解密算法、Cipher transformation、弱算法/弱配置和 Base64/Hex/JWT 编码线索识别。
+- 新增动态代码加载、命令执行、TLS 绕过、WebView 文件域访问、Native Hook/注入、设备标识和剪贴板能力扫描。
+- DEX、资源文本和 Native 可打印字符串统一进入网络、敏感信息、加解密和代码安全扫描语料。
+- 扫描器输出的 Finding、Evidence、IOC 统一汇总到顶层 JSON 和 HTML 报告。
+- 每次功能修改必须升级版本号、同步 `doc/` 文档与原型，并在验证通过后提交 Git。
 
 ---
 
@@ -164,7 +174,7 @@ reports/<scan_id>/
 
 ```json
 {
-  "schema_version": "5.0.0",
+  "schema_version": "5.1.0",
   "meta": {},
   "target": {},
   "scan_plan": {},
@@ -265,13 +275,22 @@ app-scan-cli profile explain <target>
 ### 4.4 init / sync / doctor / report 命令
 
 ```bash
-app-scan-cli init [--force]
-app-scan-cli sync [--type sdk|rules|profiles|all]
+app-scan-cli init [--force] [--tools|--no-tools]
+app-scan-cli sync [--type sdk|rules|profiles|tools|all] [--update-tools]
 app-scan-cli doctor [--json]
 app-scan-cli report render result.json --output report.html
 app-scan-cli report list
 app-scan-cli report diff old.json new.json
 ```
+
+工具管理规则：
+
+- `init` 默认下载工具；离线或 CI 环境可显式使用 `--no-tools`。
+- 工具固定存放于项目根目录 `tools/`，不随 `--home` 改变。
+- `tools/.tool-versions.json` 保存版本、来源、SHA-256、入口文件和安装时间。
+- 更新采用临时目录下载、校验和安全解压，成功后原子替换旧版本。
+- GitHub Release 工具按资产规则选择；`smali` 官方 GitHub 仓库没有 Release 二进制，因此从最新 Git tag 下载源码包并标记为需 Gradle 构建。
+- 单个工具下载失败不破坏已安装版本，命令输出失败原因供重试。
 
 ---
 
@@ -485,7 +504,7 @@ class ScanContext:
 
 ## 7. 通用基线扫描体系
 
-通用基线是所有 Profile 的公共基础，必须默认执行。V5 将通用基线拆成 8 大类、30+ 个二级/三级维度。
+通用基线是所有 Profile 的公共基础，必须默认执行。V5.1 将通用基线扩展为身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、网络、加解密、敏感信息、WebView、保护、App 类型和代码安全能力等维度。
 
 ### 7.1 基础身份画像 `basic_identity`
 
@@ -853,9 +872,40 @@ class ScanContext:
 - pin-set。
 - certificateTransparency。
 
-### 7.11 敏感信息画像 `secrets_plaintext`
+### 7.11 加解密算法画像 `cryptography`
 
-#### 7.11.1 检测类型
+输入语料：
+
+- DEX 字符串、类名和方法名。
+- `assets/`、`res/` 等资源中的 XML、JSON、JavaScript、HTML、配置和脚本文本。
+- Native SO 中受限数量的可打印字符串。
+
+识别内容：
+
+- AES、DES/3DES、RSA、ECC、ChaCha20/Poly1305、Blowfish、RC4、SM2/SM3/SM4。
+- HMAC、PBKDF2、HKDF、scrypt、Argon2、MD5、SHA-1、SHA-2。
+- Android Keystore、`KeyGenParameterSpec`、`KeyProperties`。
+- `AES/GCM/NoPadding`、`AES/ECB/PKCS5Padding`、`RSA/ECB/PKCS1Padding` 等 transformation。
+- Base64、Hex、JWT 等编码/封装线索，并输出长度、来源、脱敏预览、可打印率和熵等指标。
+
+重点 Finding：
+
+- AES 未指定模式导致默认 ECB。
+- AES/DES/3DES ECB。
+- DES/3DES、RC4 等传统算法。
+- RSA NoPadding / PKCS#1 v1.5 而非 OAEP。
+- MD5、SHA-1 用于安全完整性场景的线索。
+- 疑似硬编码密钥、IV 或盐值。
+
+边界：
+
+- 仅做静态识别和风险提示，不执行 APK 内代码。
+- 不暴力破解未知密钥，不将识别到的密文或密钥上传外部服务。
+- 单一字符串命中不等于已证实漏洞，报告必须提供置信度和人工复核说明。
+
+### 7.12 敏感信息画像 `secrets_plaintext`
+
+#### 7.12.1 检测类型
 
 - API Key。
 - AK/SK。
@@ -870,7 +920,7 @@ class ScanContext:
 - 调试开关。
 - 测试账号。
 
-#### 7.11.2 脱敏策略
+#### 7.12.2 脱敏策略
 
 默认报告中必须脱敏：
 
@@ -880,7 +930,7 @@ abcdef1234567890abcdef -> abcdef12****cdef
 
 完整值仅保存在本地 evidence，且需要 `--evidence-level full --no-redact-secrets` 才输出。
 
-### 7.12 WebView 与 Hybrid 画像 `webview_hybrid`
+### 7.13 WebView 与 Hybrid 画像 `webview_hybrid`
 
 检测：
 
@@ -894,7 +944,7 @@ abcdef1234567890abcdef -> abcdef12****cdef
 - JSBridge 方法名。
 - Cordova / Capacitor / H5 容器。
 
-### 7.13 加固、混淆与反分析画像 `protection_anti_analysis`
+### 7.14 加固、混淆与反分析画像 `protection_anti_analysis`
 
 检测：
 
@@ -911,7 +961,7 @@ abcdef1234567890abcdef -> abcdef12****cdef
 - Frida 检测。
 - Xposed 检测。
 
-### 7.14 App 类型识别 `app_type_detection`
+### 7.15 App 类型识别 `app_type_detection`
 
 支持多类型叠加：
 
@@ -931,6 +981,20 @@ abcdef1234567890abcdef -> abcdef12****cdef
 | 快应用 | quickapp | hapjs / 快应用容器 |
 | 疑似外挂 | cheat_tool | Hook/注入/脚本/悬浮窗/加速器特征 |
 
+### 7.16 代码安全能力与风险线索 `code_security`
+
+通用规则至少覆盖：
+
+- 动态 DEX/内存代码加载。
+- `Runtime.exec`、`ProcessBuilder`、shell 与 root 命令执行。
+- TrustAll、任意 HostnameVerifier、`SslErrorHandler.proceed` 等 TLS 绕过线索。
+- WebView 文件 URL 通用访问与调试能力。
+- ptrace、Frida Gadget、Substrate、Dobby 等 Native Hook/注入线索。
+- IMEI、OAID、Advertising ID 等设备标识采集 API。
+- 剪贴板读取 API。
+
+规则命中必须输出来源、匹配片段、严重等级、置信度、CWE（如适用）和修复建议。该维度描述“能力与风险线索”，不得把单一静态命中直接描述为已证实漏洞。
+
 ---
 
 ## 8. Profile 机制
@@ -940,7 +1004,7 @@ abcdef1234567890abcdef -> abcdef12****cdef
 ```yaml
 profile_id: cheat-analysis
 name: 外挂 / 修改器 / 破解包分析
-version: 5.0.0
+version: 5.1.0
 description: 面向游戏外挂、破解包、辅助工具、脚本自动化样本的专题分析 Profile。
 base_required: true
 app_type_hints:
@@ -1516,9 +1580,11 @@ CREATE TABLE scan_findings (
     2.7 三方 SDK
     2.8 加固检测
     2.9 域名与 IP
-    2.10 明文字符串
-    2.11 WebView
-    2.12 App 类型识别
+    2.10 加解密算法
+    2.11 明文字符串
+    2.12 WebView
+    2.13 App 类型识别
+    2.14 代码安全能力
   3. Profile 专题分析
     3.1 外挂分析
     3.2 游戏安全
@@ -1577,8 +1643,10 @@ P1：
 - SDK 列表。
 - 加固类型。
 - 域名/IP/URL。
+- 加解密算法、Cipher transformation、编码线索和弱配置。
 - 明文字符串。
 - App 类型识别。
+- 动态加载、命令执行、TLS、WebView、Native Hook 和隐私 API 能力线索。
 
 ---
 
@@ -1586,15 +1654,30 @@ P1：
 
 | 工具 | 用途 | 必需 | 缺失时处理 |
 |---|---|---:|---|
+| dex2jar | DEX 转 JAR、补充 class 分析 | 可选 | 使用 androguard 的 DEX 类/方法/字符串结果 |
 | aapt2 | Manifest / resources 解析 | 推荐 | 降级到 androguard / 内置 AXML |
 | apksigner | 签名验证 | 推荐 | 降级到内置签名解析，标注能力降低 |
 | jadx | Java 源码反编译 | 可选 | 只做 DEX 类/字符串分析 |
 | apktool | 资源反编译 | 可选 | 不输出完整 smali/resources 还原 |
+| smali/baksmali | DEX 汇编/反汇编 | 可选 | 使用 androguard 与 apktool；GitHub 下载项为源码包 |
 | bundletool | AAB/APKS | AAB 时推荐 | AAB 深度能力降级 |
 | adb | 动态分析 | dynamic 必需 | 跳过动态分析 |
 | strace | syscall 动态分析 | deep 可选 | 跳过 syscall 维度 |
 | frida | Hook 观测 | deep 可选 | 仅静态检测 Frida 线索 |
 | readelf/llvm-readobj | SO 解析 | 可选 | 降级到字符串与文件名分析 |
+
+### 15.1 项目本地工具目录
+
+```text
+tools/
+├── .tool-versions.json
+├── dex2jar/
+├── apktool/
+├── smali/
+└── jadx/
+```
+
+`tools/` 为运行时下载目录，必须加入 `.gitignore`，不得把大型第三方二进制提交到仓库。版本清单记录下载来源和 SHA-256，`doctor` 与扫描报告展示安装状态。
 
 ---
 
@@ -1663,7 +1746,9 @@ tests/fixtures/
 - 可以扫描普通 APK 并生成 JSON + HTML。
 - HTML 有二级、三级目录。
 - 任意 Profile 下通用基线不丢失。
-- 基本信息、签名、权限、组件、SDK、域名、敏感信息、加固、App 类型均有输出。
+- 基本信息、签名、权限、组件、SDK、域名、加解密、敏感信息、代码安全能力、加固、App 类型均有输出。
+- `init` 能创建 `tools/` 并下载工具；普通 `sync` 不访问工具更新，显式参数才检查新版本。
+- 加解密扫描能识别 AES/RSA/摘要/密钥设施、编码线索和弱算法配置。
 - `cheat-analysis` 能输出外挂类型、Hook/注入/脚本/悬浮窗/自动点击/躲避手段线索。
 - 每个 High 及以上 Finding 必须有 Evidence。
 - 外部工具缺失时不崩溃，报告标注降级。
@@ -1685,11 +1770,11 @@ tests/fixtures/
 
 1. CLI 框架与项目骨架。
 2. APK 解析、Manifest、DEX 字符串、文件树。
-3. 基本信息、签名、权限、组件、SDK、域名、敏感信息、加固、App 类型。
+3. 基本信息、签名、权限、组件、SDK、域名、加解密、敏感信息、代码安全能力、加固、App 类型。
 4. Finding/Evidence 模型。
 5. Profile 机制基础版。
 6. `app-recon`、`cheat-analysis`、`privacy-compliance` 三个 Profile。
-7. JSON + HTML V5 报告。
+7. JSON + HTML V5.1 报告。
 8. 测试样本与验收。
 
 ### 18.2 P1
@@ -1724,15 +1809,22 @@ tests/fixtures/
 8. HTML 报告必须自包含，不能依赖外部 CDN。
 9. 报告中的敏感信息默认脱敏。
 10. 每个 High/Critical Finding 必须包含 evidence。
+11. 每次功能修改必须同步升级 `app_scan_cli/__init__.py`、`pyproject.toml` 和报告 schema 版本。
+12. 每次行为变化必须同步更新 `doc/app-scan-cli_SPEC.md` 与相关原型。
+13. 完成验证后自动提交 Git；下载的 `tools/`、扫描报告、数据库和规则缓存不得进入提交。
 
 ---
 
-## 20. V5 设计结论
+## 20. V5.1 设计结论
 
-V5 的核心是：
+V5.1 的核心是：
 
 ```text
 完整通用基线能力
+  +
+项目本地工具下载与显式更新
+  +
+加解密与代码安全能力识别
   +
 多 Profile 专题分析能力
   +

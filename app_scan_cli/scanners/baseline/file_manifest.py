@@ -9,7 +9,7 @@ from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
 
 
-MAX_CHILDREN_PER_DIRECTORY = 100
+MAX_CHILDREN_PER_DIRECTORY = 999
 MAX_TREE_DEPTH = 20
 FULLY_EXPANDED_ROOTS = {"assets", "lib"}
 
@@ -57,7 +57,7 @@ class FileManifestScanner(BaseScanner):
             relative_path=attachment_path,
             media_type="application/json",
             title="完整文件清单",
-            description="APK 内全部目录和文件，不受 HTML 每层 100 项展示限制。",
+            description="APK 内全部目录和文件，不受 HTML 每层 999 项展示限制。",
             content=json.dumps(
                 {
                     "total_files": len(files),
@@ -141,12 +141,7 @@ class FileManifestScanner(BaseScanner):
                 all_children = raw.get("children", {})
                 node["child_count"] = len(all_children)
                 node["expanded"] = cls._should_expand(raw["path"])
-                if depth == 0 and not node["expanded"]:
-                    node["children"] = []
-                    node["omitted_count"] = 0
-                    node["depth_limited"] = False
-                    node["collapsed_to_attachment"] = bool(all_children)
-                elif depth + 1 >= MAX_TREE_DEPTH:
+                if depth + 1 >= MAX_TREE_DEPTH:
                     node["children"] = []
                     node["omitted_count"] = len(all_children)
                     node["depth_limited"] = bool(all_children)

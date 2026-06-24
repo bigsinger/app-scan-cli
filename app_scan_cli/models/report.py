@@ -8,7 +8,7 @@ from app_scan_cli.models.artifact import ScanArtifact
 @dataclass
 class ScanReport:
     """Top-level scan report matching the JSON schema."""
-    schema_version: str = "5.2.0"
+    schema_version: str = "5.3.0"
     meta: dict[str, Any] = field(default_factory=dict)
     target: dict[str, Any] = field(default_factory=dict)
     scan_plan: dict[str, Any] = field(default_factory=dict)

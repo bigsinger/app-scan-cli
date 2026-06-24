@@ -2,6 +2,7 @@ from __future__ import annotations
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.config.package_whitelist import normalize_package_value
 
 
 class SDKDetectorScanner(BaseScanner):
@@ -16,12 +17,7 @@ class SDKDetectorScanner(BaseScanner):
 
         # Build SO name set
         so_names = set(lib["name"] for lib in ctx.native_libs)
-        # Build class package set
-        pkg_set = set()
-        for c in ctx.dex_classes:
-            parts = c.split("/")
-            if len(parts) >= 2:
-                pkg_set.add(parts[0])
+        class_names = [normalize_package_value(c) for c in ctx.dex_classes]
 
         # Try to load rules from DB
         rules = self._load_rules(ctx)
@@ -38,11 +34,12 @@ class SDKDetectorScanner(BaseScanner):
                         matched = True
                 # DEX (5) = package/class match
                 elif mtype == 5:
-                    pkg = name.replace(".", "/").split("/")[0]
-                    if pkg in pkg_set:
-                        matched = True
-                    elif name.replace(".", "/") in ctx.dex_classes:
-                        matched = True
+                    normalized_rule = normalize_package_value(name)
+                    matched = any(
+                        class_name == normalized_rule
+                        or class_name.startswith(normalized_rule + ".")
+                        for class_name in class_names
+                    )
                 # SERVICE/ACTIVITY/RECEIVER/PROVIDER (1-4) = check manifest
                 elif 1 <= mtype <= 4:
                     comp_type = {1: "services", 2: "activities", 3: "receivers", 4: "providers"}.get(mtype, "")

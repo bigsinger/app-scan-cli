@@ -13,6 +13,7 @@ from app_scan_cli.core.workspace import Workspace
 from app_scan_cli.db.migrations import init_database
 from app_scan_cli.db.session import get_connection
 from app_scan_cli.integrations.tool_manager import ToolManager, ToolStatus
+from app_scan_cli.config.package_whitelist import render_default_whitelist_file
 from app_scan_cli.reports.json_generator import JSONGenerator
 from app_scan_cli.reports.html_renderer import HTMLRenderer
 from app_scan_cli.reports.artifact_writer import ArtifactWriter
@@ -44,6 +45,22 @@ def scan(
         "basic",
         "--evidence-level",
         help="Evidence detail: basic or full",
+    ),
+    whitelist: list[str] = typer.Option(
+        [],
+        "--whitelist",
+        "-w",
+        help="Extra package whitelist pattern, supports * wildcard. Repeatable.",
+    ),
+    whitelist_file: Optional[str] = typer.Option(
+        None,
+        "--whitelist-file",
+        help="Package whitelist file, one wildcard pattern per line.",
+    ),
+    default_whitelist: bool = typer.Option(
+        True,
+        "--default-whitelist/--no-default-whitelist",
+        help="Use built-in Android and mainstream SDK package whitelist.",
     ),
     home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
 ):
@@ -79,6 +96,9 @@ def scan(
         "exclude_sections": [],
         "keep_workspace": evidence_level == "full",
         "evidence_level": evidence_level,
+        "default_whitelist": default_whitelist,
+        "whitelist_patterns": whitelist,
+        "whitelist_file": whitelist_file,
     }
     try:
         report = orch.scan(target_path, options)
@@ -146,6 +166,13 @@ def init(
     db_action = "verified" if db_existed and not force else "initialized"
     console.print(f"[green][OK] Database {db_action}:[/green] {db_path}")
     console.print(f"[green][OK] Data directory:[/green] {ws.data_dir}")
+
+    whitelist_path = ws.get_package_whitelist_path()
+    if force or not whitelist_path.exists():
+        whitelist_path.write_text(render_default_whitelist_file(), encoding="utf-8")
+        console.print(f"[green][OK] Package whitelist initialized:[/green] {whitelist_path}")
+    else:
+        console.print(f"[green][OK] Package whitelist verified:[/green] {whitelist_path}")
 
     if tools:
         console.print(f"[cyan]Preparing tools in {ws.get_tools_dir()}…[/cyan]")

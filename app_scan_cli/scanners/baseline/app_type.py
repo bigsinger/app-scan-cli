@@ -2,6 +2,7 @@ from __future__ import annotations
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values
 
 
 class AppTypeScanner(BaseScanner):
@@ -93,7 +94,7 @@ class AppTypeScanner(BaseScanner):
         )
 
     def _has_cheat_indicators(self, ctx) -> bool:
-        strings = ctx.dex_strings
+        strings = filtered_values(ctx, ctx.dex_strings)
         files = ctx.files
         # Check for cheat/hack indicators in files
         file_names = [f["name"].lower() for f in files]
@@ -110,7 +111,7 @@ class AppTypeScanner(BaseScanner):
         if "substrate" in files_str: score += 0.3
         if "inject" in files_str: score += 0.2
         if "lua" in files_str: score += 0.2
-        if "ptrace" in " ".join(ctx.dex_strings[:500]).lower(): score += 0.2
+        if "ptrace" in " ".join(filtered_values(ctx, ctx.dex_strings)[:500]).lower(): score += 0.2
         return min(score + 0.2, 1.0)
 
     def _has_game_indicators(self, ctx) -> bool:
@@ -130,38 +131,39 @@ class AppTypeScanner(BaseScanner):
 
     def _has_react_native(self, ctx) -> bool:
         return any("libreactnative" in lib["name"] for lib in ctx.native_libs) or \
-               any("react" in c.lower() for c in ctx.dex_classes)
+               any("react" in c.lower() for c in filtered_values(ctx, ctx.dex_classes))
 
     def _has_hybrid(self, ctx) -> bool:
-        strings = ctx.dex_strings
+        strings = filtered_values(ctx, ctx.dex_strings)
         return any("addJavascriptInterface" in s for s in strings) or \
-               any("WebView" in c for c in ctx.dex_classes)
+               any("WebView" in c for c in filtered_values(ctx, ctx.dex_classes))
 
     def _hybrid_confidence(self, ctx) -> float:
         score = 0.4
-        if any("setJavaScriptEnabled" in s for s in ctx.dex_strings): score += 0.2
-        if any("addJavascriptInterface" in s for s in ctx.dex_strings): score += 0.2
+        strings = filtered_values(ctx, ctx.dex_strings)
+        if any("setJavaScriptEnabled" in s for s in strings): score += 0.2
+        if any("addJavascriptInterface" in s for s in strings): score += 0.2
         return min(score, 1.0)
 
     def _has_social(self, ctx) -> bool:
-        strings = " ".join(ctx.dex_strings[:500]).lower()
+        strings = " ".join(filtered_values(ctx, ctx.dex_strings)[:500]).lower()
         return any(k in strings for k in ["rongcloud", "yunxin", "easemob", "huanxin", "websocket"])
 
     def _has_finance(self, ctx) -> bool:
-        strings = " ".join(ctx.dex_strings[:500]).lower()
+        strings = " ".join(filtered_values(ctx, ctx.dex_strings)[:500]).lower()
         return any(k in strings for k in ["ssl_pinning", "certificatepinner", "trustmanager"])
 
     def _has_ecommerce(self, ctx) -> bool:
-        strings = " ".join(ctx.dex_strings[:500]).lower()
+        strings = " ".join(filtered_values(ctx, ctx.dex_strings)[:500]).lower()
         return any(k in strings for k in ["alipay", "wxpay", "wechatpay", "unionpay"])
 
     def _has_xposed(self, ctx) -> bool:
         files_str = " ".join(f["name"].lower() for f in ctx.files)
-        strings = " ".join(ctx.dex_strings[:500]).lower()
+        strings = " ".join(filtered_values(ctx, ctx.dex_strings)[:500]).lower()
         return "xposed_init" in files_str or "de.robv.android.xposed" in strings
 
     def _has_quickapp(self, ctx) -> bool:
-        classes_str = " ".join(ctx.dex_classes[:200])
+        classes_str = " ".join(filtered_values(ctx, ctx.dex_classes)[:200])
         return "hapjs" in classes_str or "quickapp" in classes_str
 
     def _get_evidence(self, app_type: str, ctx) -> list:

@@ -13,6 +13,8 @@ class ScanContext:
     workspace_dir: Path
     options: dict[str, Any] = field(default_factory=dict)
     tool_status: dict[str, Any] = field(default_factory=dict)
+    package_whitelist: Any = None
+    whitelist_stats: dict[str, Any] = field(default_factory=dict)
 
     # Parsed data
     manifest: dict[str, Any] = field(default_factory=dict)

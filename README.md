@@ -1,6 +1,6 @@
 # app-scan-cli
 Android App Reconnaissance & Profile Analysis CLI  
-V5.1 — Managed Toolset + Crypto/Code Security Baseline + Profile Enhancement Pack
+V5.3 — Managed Toolset + Package Whitelist + Full-fidelity HTML Report + Profile Enhancement Pack
 
 ## Install
 
@@ -23,6 +23,9 @@ app-scan-cli sync --update-tools
 # Scan an APK
 app-scan-cli scan sample.apk
 
+# Scan with an extra package whitelist rule
+app-scan-cli scan sample.apk --whitelist com.vendor.sdk.*
+
 # Scan with profile
 app-scan-cli scan sample.apk --profile cheat-analysis --profile game-security --dynamic
 ```
@@ -42,3 +45,7 @@ The common baseline includes manifest, permissions, components, SDKs, network
 assets, secrets, cryptography/encoding, WebView, protection, app type, dynamic
 code loading, command execution, TLS bypass, Native Hook/injection, and privacy
 API indicators. Findings include evidence and remediation guidance.
+
+V5.3 adds package-name whitelist filtering with `*` wildcard support. Built-in
+Android and mainstream SDK prefixes are enabled by default; custom rules live in
+`data/config/package-whitelist.txt` or can be added per scan with `--whitelist`.

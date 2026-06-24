@@ -9,6 +9,7 @@ from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values, is_whitelisted
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,13 @@ class CodeSecurityScanner(BaseScanner):
                 tags=["code-security", "baseline"],
             ))
 
+        capabilities.sort(
+            key=lambda item: (
+                self._severity_rank(item["severity"]),
+                -item["confidence"],
+                item["name"],
+            )
+        )
         category_summary = {}
         for capability in capabilities:
             category = capability["category"]
@@ -191,13 +199,15 @@ class CodeSecurityScanner(BaseScanner):
 
     @staticmethod
     def _corpus(ctx: ScanContext) -> Iterable[tuple[str, str]]:
-        for value in ctx.dex_strings:
+        for value in filtered_values(ctx, ctx.dex_strings):
             yield "classes*.dex", str(value)
-        for value in ctx.dex_classes:
+        for value in filtered_values(ctx, ctx.dex_classes):
             yield "DEX classes", str(value)
-        for value in ctx.dex_methods:
+        for value in filtered_values(ctx, ctx.dex_methods):
             yield "DEX methods", str(value)
         for source, value in zip(ctx.resource_string_sources, ctx.resource_strings):
+            if is_whitelisted(ctx, str(value)):
+                continue
             yield source, str(value)
         for value in ctx.native_strings:
             yield "lib/*.so", str(value)
@@ -205,3 +215,7 @@ class CodeSecurityScanner(BaseScanner):
     @staticmethod
     def _snippet(value: str) -> str:
         return " ".join(value.split())
+
+    @staticmethod
+    def _severity_rank(severity: str) -> int:
+        return {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(str(severity), 9)

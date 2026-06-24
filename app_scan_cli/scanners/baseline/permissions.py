@@ -33,6 +33,7 @@ class PermissionsScanner(BaseScanner):
         normal_count = 0
 
         perm_list = []
+        risk_order = {"special": 0, "dangerous": 1, "normal": 2}
         for index, p in enumerate(perms, start=1):
             name = p.get("name", "")
             short = name.rsplit(".", 1)[-1].lower() if "." in name else name.lower()
@@ -49,6 +50,7 @@ class PermissionsScanner(BaseScanner):
             perm_list.append({
                 "name": name,
                 "protection_level": level,
+                "risk_severity": "critical" if level == "special" else "high" if level == "dangerous" else "info",
                 "max_sdk": p.get("max_sdk", ""),
             })
 
@@ -77,6 +79,12 @@ class PermissionsScanner(BaseScanner):
                     masvs=["MASVS-PRIVACY"],
                 ))
 
+        perm_list.sort(
+            key=lambda item: (
+                risk_order.get(item["protection_level"], 9),
+                item["name"],
+            )
+        )
         data = {
             "permissions": perm_list,
             "counts": {

@@ -35,7 +35,7 @@ class Workspace:
         self._ensure_dirs()
 
     def _ensure_dirs(self):
-        for d in ["cache", "cache/temp", "cache/rules", "db", "logs"]:
+        for d in ["cache", "cache/temp", "cache/rules", "config", "db", "logs"]:
             (self.data_dir / d).mkdir(parents=True, exist_ok=True)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -59,6 +59,9 @@ class Workspace:
 
     def get_config_path(self) -> Path:
         return self.data_dir / "config.yaml"
+
+    def get_package_whitelist_path(self) -> Path:
+        return self.data_dir / "config" / "package-whitelist.txt"
 
     def get_cache_dir(self) -> Path:
         return self.data_dir / "cache"

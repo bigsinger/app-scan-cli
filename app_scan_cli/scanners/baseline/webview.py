@@ -4,6 +4,7 @@ from app_scan_cli.models.section import ScanSection
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values
 
 
 class WebViewScanner(BaseScanner):
@@ -11,8 +12,8 @@ class WebViewScanner(BaseScanner):
     section_name = "WebView / Hybrid 分析"
 
     def scan(self, ctx: ScanContext) -> ScanSection:
-        strings = ctx.dex_strings
-        classes = ctx.dex_classes
+        strings = filtered_values(ctx, ctx.dex_strings)
+        classes = filtered_values(ctx, ctx.dex_classes)
 
         # Detect WebView usage
         has_webview = any("WebView" in c for c in classes)

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import json
 import re
 from collections import defaultdict
 from urllib.parse import urlsplit
 
-from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.ioc import IOC
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values, is_whitelisted
 
 
 URL_PATTERN = re.compile(r'https?://[^\s"\'<>()\[\]{}]+', re.IGNORECASE)
@@ -155,24 +154,7 @@ class NetworkScanner(BaseScanner):
             }
             for ip in intranet_ips
         ]
-
-        attachment_path = "attachments/network-assets.json"
-        artifact = ScanArtifact(
-            relative_path=attachment_path,
-            media_type="application/json",
-            title="完整网络资产",
-            description="完整域名、IP、URL、HTTP 与内网地址列表。",
-            content=json.dumps(
-                {
-                    "domains": domain_items,
-                    "ip_addresses": ip_items,
-                    "urls": url_items,
-                    "http_and_intranet": concern_items,
-                },
-                ensure_ascii=False,
-                indent=2,
-            ),
-        )
+        concern_items.sort(key=lambda item: 0 if item["category"] == "内网" else 1)
 
         data = {
             "domain_count": len(domains),
@@ -189,8 +171,7 @@ class NetworkScanner(BaseScanner):
             "ip_items": ip_items,
             "url_items": url_items,
             "concern_items": concern_items,
-            "network_attachment": attachment_path,
-            "display_limit": 100,
+            "display_limit": 999999,
         }
         iocs = self._build_iocs(ctx, domains, urls, public_ips + intranet_ips, intranet_ips)
         total_assets = len(domains) + len(ip_sources) + len(urls)
@@ -206,15 +187,15 @@ class NetworkScanner(BaseScanner):
                 + (f"，{concern_count} 个 HTTP/内网关注项" if concern_count else "")
             ),
             iocs=iocs,
-            artifacts=[artifact],
         )
 
     @staticmethod
     def _corpus(ctx: ScanContext) -> list[tuple[str, str]]:
-        corpus = [("classes*.dex", str(value)) for value in ctx.dex_strings]
+        corpus = [("classes*.dex", str(value)) for value in filtered_values(ctx, ctx.dex_strings)]
         corpus.extend(
             (source, str(value))
             for source, value in zip(ctx.resource_string_sources, ctx.resource_strings)
+            if not is_whitelisted(ctx, str(value))
         )
         corpus.extend(("lib/*.so", str(value)) for value in ctx.native_strings)
         return corpus
@@ -284,7 +265,7 @@ class NetworkScanner(BaseScanner):
         intranet_ips: list[str],
     ) -> list[IOC]:
         iocs = []
-        for index, value in enumerate(domains[:100], start=1):
+        for index, value in enumerate(domains, start=1):
             iocs.append(IOC(
                 ioc_id=f"IOC-DOMAIN-{index:04d}-{ctx.scan_id[:8]}",
                 type="domain",
@@ -293,7 +274,7 @@ class NetworkScanner(BaseScanner):
                 source="dex_resource_native_string",
                 confidence=0.86,
             ))
-        for index, value in enumerate(urls[:100], start=1):
+        for index, value in enumerate(urls, start=1):
             iocs.append(IOC(
                 ioc_id=f"IOC-URL-{index:04d}-{ctx.scan_id[:8]}",
                 type="url",
@@ -303,7 +284,7 @@ class NetworkScanner(BaseScanner):
                 confidence=0.9,
             ))
         intranet = set(intranet_ips)
-        for index, value in enumerate(ips[:100], start=1):
+        for index, value in enumerate(ips, start=1):
             iocs.append(IOC(
                 ioc_id=f"IOC-IP-{index:04d}-{ctx.scan_id[:8]}",
                 type="ip",

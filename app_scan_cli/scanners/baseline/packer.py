@@ -3,6 +3,7 @@ from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.models.finding import Finding
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values
 from app_scan_cli.rules.packs.packer_rules import detect_packers
 
 
@@ -30,9 +31,9 @@ class PackerScanner(BaseScanner):
             "packer_name": " / ".join(packers) if packers else "未命中已知加固特征",
             "packer_details": result["packers"],
             "anti_debug": anti_debug,
-            "anti_debug_indicators": anti_debug_indicators[:10],
+            "anti_debug_indicators": anti_debug_indicators,
             "anti_hook": anti_hook,
-            "anti_hook_indicators": anti_hook_indicators[:10],
+            "anti_hook_indicators": anti_hook_indicators,
             "so_stripped": "部分 SO 已 stripped" if result["so_stripped_count"] > len(ctx.native_libs) * 0.3 else "SO 结构正常",
             "dex_protection": self._detect_obfuscation(ctx),
             "covered_packers": sorted(covered_packers),
@@ -52,7 +53,7 @@ class PackerScanner(BaseScanner):
 
     def _detect_obfuscation(self, ctx) -> str:
         """Classify obfuscation level based on class naming."""
-        classes = ctx.dex_classes[:500]
+        classes = filtered_values(ctx, ctx.dex_classes)[:500]
         if not classes:
             return "未知"
 

@@ -3,142 +3,154 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>app-scan-cli V5.2 报告原型 — 通用基线 + 多 Profile 专题分析</title>
+<title>app-scan-cli V5.3 报告原型 — 白名单 + 全量报告展示</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0} :root{--bg:#0d1420;--panel:#162235;--panel2:#1c2b42;--panel3:#101a2a;--border:#2c405c;--text:#e6edf7;--muted:#8fa2bd;--accent:#00d4aa;--danger:#ff4d6d;--high:#ff8a3d;--med:#ffc145;--low:#65d38d;--info:#4fb3ff;--purple:#a78bfa;--link:#8bdcff}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.62} a{color:inherit}.layout{display:flex;min-height:100vh}.sidebar{width:330px;background:#080f1a;border-right:1px solid var(--border);position:fixed;left:0;top:0;bottom:0;overflow:auto;padding:18px 16px;z-index:20}.main{margin-left:330px;width:calc(100% - 330px)}.brand{font-weight:900;color:#fff;font-size:18px}.subtitle{color:var(--muted);font-size:12px;margin:4px 0 16px}.nav-block{margin:12px 0}.nav-title{font-size:12px;color:#fff;font-weight:700;margin:14px 0 6px;padding:6px 8px;background:#101b2c;border-radius:6px}.nav a{display:block;text-decoration:none;color:#b8c7dc;border-radius:6px;padding:5px 8px;font-size:13px;margin:1px 0}.nav a:hover{background:#14243b;color:var(--accent)}.nav .lv2{padding-left:22px;color:#a9bad2}.nav .lv3{padding-left:40px;color:#8fa2bd;font-size:12px}.header{padding:30px 38px;background:linear-gradient(135deg,#111d2f,#183653 55%,#142a3c);border-bottom:1px solid var(--border)}.header h1{font-size:25px;margin-bottom:10px}.meta{display:flex;flex-wrap:wrap;gap:12px 22px;color:var(--muted);font-size:13px}.meta strong{color:#fff}.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.pill,.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;border:1px solid transparent}.chip{border-color:var(--border);background:#0f1b2d;color:#cfe0f5}.green{background:rgba(0,212,170,.12);color:var(--accent);border-color:rgba(0,212,170,.25)}.red{background:rgba(255,77,109,.13);color:var(--danger);border-color:rgba(255,77,109,.25)}.orange{background:rgba(255,138,61,.13);color:var(--high);border-color:rgba(255,138,61,.25)}.blue{background:rgba(79,179,255,.13);color:var(--info);border-color:rgba(79,179,255,.25)}.purple{background:rgba(167,139,250,.13);color:var(--purple);border-color:rgba(167,139,250,.25)}.summary{display:grid;grid-template-columns:repeat(8,1fr);border-bottom:1px solid var(--border);background:var(--panel)}.sum-item{padding:17px 8px;text-align:center;border-right:1px solid var(--border)}.sum-item:last-child{border-right:0}.sum-num{font-size:27px;font-weight:900}.sum-label{font-size:12px;color:var(--muted)}.content{padding:24px 32px 70px;max-width:1480px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;position:sticky;top:0;background:rgba(13,20,32,.92);backdrop-filter:blur(8px);padding:10px 0;z-index:5}.search{flex:1;min-width:280px;background:#0f1a2a;border:1px solid var(--border);border-radius:8px;color:#fff;padding:10px 12px}.btn{border:1px solid var(--border);background:#142238;color:var(--text);border-radius:8px;padding:9px 12px;font-size:13px;cursor:pointer}.btn:hover{border-color:var(--accent);color:var(--accent)}.section{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:18px;overflow:hidden}.section-head{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--border);cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0))}.section h2{font-size:17px}.section h3{font-size:15px;margin:18px 0 8px;color:#fff}.section-body{padding:18px}.subsection{background:var(--panel3);border:1px solid rgba(44,64,92,.75);border-radius:9px;padding:14px;margin:12px 0}.subsection h3{margin-top:0}.grid{display:grid;gap:12px}.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr)}.four{grid-template-columns:repeat(4,1fr)}.five{grid-template-columns:repeat(5,1fr)}.mini{background:rgba(0,0,0,.18);border:1px solid var(--border);border-radius:8px;padding:13px}.mini .n{font-size:22px;font-weight:900}.mini .l{font-size:12px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 10px;border-bottom:1px solid rgba(44,64,92,.65);text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}.mono{font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;word-break:break-all}.muted{color:var(--muted)}.sev{font-size:11px;font-weight:800;border-radius:4px;padding:2px 7px}.critical{background:rgba(255,77,109,.18);color:var(--danger)}.high{background:rgba(255,138,61,.18);color:var(--high)}.medium{background:rgba(255,193,69,.18);color:var(--med)}.low{background:rgba(101,211,141,.18);color:var(--low)}.info{background:rgba(79,179,255,.18);color:var(--info)}.note{padding:10px 12px;border:1px solid rgba(0,212,170,.22);background:rgba(0,212,170,.08);border-radius:8px;color:#cfeee7;font-size:13px;margin-bottom:12px}.warnnote{border-color:rgba(255,138,61,.22);background:rgba(255,138,61,.08);color:#ffe4c9}.profile-band{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.profile-box{background:linear-gradient(135deg,rgba(0,212,170,.12),rgba(79,179,255,.08));border:1px solid rgba(0,212,170,.25);border-radius:10px;padding:16px}.chain .step{display:flex;gap:12px;margin-bottom:12px}.dot{width:25px;height:25px;border-radius:50%;background:var(--accent);color:#001b16;font-weight:900;text-align:center;line-height:25px;font-size:12px;flex:0 0 25px}.step-card{flex:1;background:rgba(0,0,0,.16);border:1px solid var(--border);border-radius:8px;padding:10px}.finding{border:1px solid var(--border);border-left-width:4px;border-radius:8px;margin-bottom:11px;background:rgba(0,0,0,.14)}.finding.critical{border-left-color:var(--danger);background:rgba(255,77,109,.06)}.finding.high{border-left-color:var(--high);background:rgba(255,138,61,.05)}.finding.medium{border-left-color:var(--med);background:rgba(255,193,69,.045)}.finding.info{border-left-color:var(--info)}.finding-head{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(44,64,92,.55)}.finding-body{padding:12px 14px;color:#c9d6e8;font-size:13px}.evidence{margin-top:8px;background:#0c1624;border:1px solid var(--border);border-radius:6px;padding:8px}.file-tree{font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;line-height:1.9;color:#cdd9e8}.indent{padding-left:22px}.dir{color:var(--info)}.file{color:var(--muted)}.footer{padding:26px 36px;color:var(--muted);border-top:1px solid var(--border);font-size:12px;text-align:center}.hidden{display:none!important}
-@media(max-width:1100px){.sidebar{display:none}.main{margin-left:0;width:100%}.summary{grid-template-columns:repeat(2,1fr)}.two,.three,.four,.five,.profile-band{grid-template-columns:1fr}.content{padding:16px}.header{padding:22px 18px}}
-@media print{.sidebar,.toolbar{display:none}.main{margin-left:0;width:100%}body{background:#fff;color:#111}.section,.subsection{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}.header{background:#fff;color:#111}.muted{color:#555}.summary{background:#fff}.sum-item{border-color:#ddd}}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{color-scheme:dark;--bg:#0f172a;--panel:#172033;--panel2:#1f2a3d;--panel3:#111827;--border:#334155;--text:#e5edf7;--heading:#f8fafc;--muted:#9fb0c8;--accent:#14b8a6;--danger:#fb7185;--high:#fb923c;--med:#facc15;--low:#4ade80;--info:#60a5fa;--link:#67e8f9}
+body[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#eef3f8;--panel3:#f8fafc;--border:#d8e0ea;--text:#223044;--heading:#0f172a;--muted:#66758a;--accent:#0f766e;--danger:#be123c;--high:#c2410c;--med:#a16207;--low:#15803d;--info:#1d4ed8;--link:#0369a1}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-height:100vh}.sidebar{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--border);background:var(--panel3);padding:18px}.brand{font-size:18px;font-weight:900;color:var(--heading)}.subtitle{font-size:12px;color:var(--muted);margin:4px 0 16px}.nav-title{margin:16px 0 6px;color:var(--heading);font-size:12px;font-weight:800}.nav a{display:block;text-decoration:none;color:var(--muted);padding:4px 8px;border-radius:6px;font-size:13px}.nav a:hover{background:var(--panel2);color:var(--accent)}.main{min-width:0}.header{padding:28px 34px;background:linear-gradient(135deg,var(--panel3),var(--panel2));border-bottom:1px solid var(--border)}h1{font-size:24px;color:var(--heading);margin-bottom:10px}.meta,.chips{display:flex;gap:8px 16px;flex-wrap:wrap}.meta{color:var(--muted);font-size:13px}.pill,.chip,.sev{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:12px;border:1px solid var(--border)}.chip{background:var(--panel3);color:var(--text)}.pill{background:rgba(20,184,166,.12);color:var(--accent);border-color:rgba(20,184,166,.35)}.sev{font-weight:800}.critical{color:var(--danger);background:rgba(251,113,133,.12)}.high{color:var(--high);background:rgba(251,146,60,.12)}.medium{color:var(--med);background:rgba(250,204,21,.12)}.low{color:var(--low);background:rgba(74,222,128,.12)}.info{color:var(--info);background:rgba(96,165,250,.12)}.summary{display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel2);border-bottom:1px solid var(--border)}.sum{padding:14px;text-align:center;border-right:1px solid var(--border)}.sum .n{font-size:24px;font-weight:900;color:var(--heading)}.sum .l{font-size:12px;color:var(--muted)}.content{padding:22px 30px 60px}.toolbar{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:color-mix(in srgb,var(--bg),transparent 8%);backdrop-filter:blur(8px);padding:10px 0}.toolbar input{flex:1;min-width:240px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px}.btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 10px;cursor:pointer}.section{background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;overflow:hidden}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);user-select:text}.section h2{font-size:16px;color:var(--heading)}.section-body{padding:16px}.grid{display:grid;gap:10px}.four{grid-template-columns:repeat(4,1fr)}.three{grid-template-columns:repeat(3,1fr)}.mini{background:var(--panel3);border:1px solid var(--border);border-radius:9px;padding:12px}.mini .n{font-size:20px;font-weight:900;color:var(--heading)}.mini .l{font-size:12px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:8px 9px}th{font-size:12px;color:var(--muted)}.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:12px;word-break:break-all}.note{margin-top:10px;background:var(--panel3);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--muted);font-size:13px}.file-tree{font-family:Consolas,monospace;font-size:12px;line-height:1.9}.indent{padding-left:22px}.dir{color:var(--info)}.file{color:var(--muted)}.hidden{display:none!important}@media(max-width:1000px){.layout{display:block}.sidebar{display:none}.summary,.four,.three{grid-template-columns:1fr 1fr}.content{padding:16px}}
 </style>
 </head>
-<body>
+<body data-theme="dark">
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand">🔍 app-scan-cli V5.2</div>
-    <div class="subtitle">通用基线 + Profile 增强包 + 多级目录</div>
+    <div class="brand">🔍 app-scan-cli V5.3</div>
+    <div class="subtitle">白名单降噪 · HTML 全量展示 · 明暗主题</div>
     <nav class="nav">
-      <div class="nav-title">1. 扫描总览</div>
-      <a href="#overview" class="lv2">1.1 报告头部</a>
-      <a href="#scan-plan" class="lv2">1.2 扫描计划</a>
-      <a href="#risk-summary" class="lv2">1.3 风险摘要</a>
-      <div class="nav-title">2. 通用基线画像</div>
-      <a href="#basic" class="lv2">2.1 基本信息</a>
-      <a href="#signature" class="lv2">2.2 签名信息</a>
-      <a href="#manifest" class="lv2">2.3 Manifest 安全</a>
-      <a href="#permissions" class="lv2">2.4 权限信息</a>
-      <a href="#components" class="lv2">2.5 四大组件</a>
-      <a href="#activity" class="lv3">2.5.1 Activity</a>
-      <a href="#service" class="lv3">2.5.2 Service</a>
-      <a href="#receiver" class="lv3">2.5.3 Receiver</a>
-      <a href="#provider" class="lv3">2.5.4 Provider</a>
-      <a href="#deeplink" class="lv3">2.5.5 Deep Link</a>
-      <a href="#files" class="lv2">2.6 文件清单</a>
-      <a href="#sdk" class="lv2">2.7 三方 SDK</a>
-      <a href="#packer" class="lv2">2.8 加固检测</a>
-      <a href="#network" class="lv2">2.9 域名与 IP</a>
-      <a href="#cryptography" class="lv2">2.10 加解密算法</a>
-      <a href="#plaintext" class="lv2">2.11 明文字符串</a>
-      <a href="#webview" class="lv2">2.12 WebView</a>
-      <a href="#apptype" class="lv2">2.13 App 类型识别</a>
-      <a href="#code-security" class="lv2">2.14 代码安全能力</a>
-      <div class="nav-title">3. Profile 专题</div>
-      <a href="#profiles" class="lv2">3.1 Profile 选择</a>
-      <a href="#cheat" class="lv2">3.2 外挂分析</a>
-      <a href="#cheat-chain" class="lv3">3.2.1 外挂原理链路</a>
-      <a href="#privacy" class="lv2">3.3 隐私合规</a>
-      <a href="#game" class="lv2">3.4 游戏安全</a>
-      <a href="#supply" class="lv2">3.5 SDK 供应链</a>
-      <div class="nav-title">4. 动态与结果</div>
-      <a href="#dynamic" class="lv2">4.1 动态分析</a>
-      <a href="#findings" class="lv2">4.2 Findings</a>
-      <a href="#ioc" class="lv2">4.3 IOC</a>
-      <a href="#advice" class="lv2">4.4 总结建议</a>
+      <div class="nav-title">扫描总览</div>
+      <a href="#overview">报告头部</a>
+      <a href="#plan">扫描计划 / 工具集 / 白名单</a>
+      <div class="nav-title">通用基线</div>
+      <a href="#permissions">权限信息</a>
+      <a href="#files">文件清单</a>
+      <a href="#network">域名与 IP</a>
+      <a href="#crypto">加解密算法</a>
+      <a href="#plaintext">明文字符串</a>
+      <a href="#findings">Findings / IOC</a>
     </nav>
   </aside>
   <main class="main">
     <header class="header" id="overview">
-      <h1>app-scan-cli 侦察画像报告 <span class="pill green">V5.2 Prototype</span></h1>
+      <h1>app-scan-cli 侦察画像报告 <span class="pill">V5.3 Prototype</span></h1>
       <div class="meta">
-        <span>📱 应用：<strong>示例商城/游戏辅助样本</strong></span>
-        <span>📦 包名：<strong>com.example.cheattool</strong></span>
-        <span>🔖 版本：<strong>3.2.1 (321)</strong></span>
-        <span>📏 大小：<strong>45.2 MB</strong></span>
-        <span>🧬 SHA256：<strong class="mono">7f3a9d71460d56b4312623ef9a2c8fd463272a73fe388db68f82f6895e4891bc</strong></span>
-        <span>📅 时间：<strong>2026-06-24 15:30:00</strong></span>
-        <span>⏱ 耗时：<strong>68.4s</strong></span>
-        <span>🆔 Scan ID：<strong class="mono">scan_20260624_153000_a1b2c3</strong></span>
+        <span>应用：示例样本</span>
+        <span>包名：<strong class="mono">com.example.app</strong></span>
+        <span>版本：3.2.1 (321)</span>
+        <span>SHA256：<strong class="mono">7f3a9d71460d56b4312623ef9a2c8fd463272a73fe388db68f82f6895e4891bc</strong></span>
       </div>
-      <div class="chips"><span class="pill green">Common Baseline 必扫</span><span class="pill red">cheat-analysis</span><span class="pill blue">game-security</span><span class="pill purple">sdk-supply-chain</span><span class="pill orange">dynamic: standard</span></div>
+      <div class="chips" style="margin-top:12px"><span class="pill">Common Baseline</span><span class="chip">app-recon</span><span class="chip">sdk-supply-chain</span><span class="chip">whitelist enabled</span></div>
     </header>
-    <section class="summary" id="risk-summary">
-      <div class="sum-item"><div class="sum-num">44</div><div class="sum-label">总扫描维度</div></div>
-      <div class="sum-item"><div class="sum-num" style="color:var(--accent)">33</div><div class="sum-label">通用基线</div></div>
-      <div class="sum-item"><div class="sum-num" style="color:var(--purple)">11</div><div class="sum-label">Profile 追加</div></div>
-      <div class="sum-item"><div class="sum-num" style="color:var(--danger)">3</div><div class="sum-label">Critical</div></div>
-      <div class="sum-item"><div class="sum-num" style="color:var(--high)">8</div><div class="sum-label">High</div></div>
-      <div class="sum-item"><div class="sum-num" style="color:var(--med)">14</div><div class="sum-label">Medium</div></div>
-      <div class="sum-item"><div class="sum-num">28</div><div class="sum-label">SDK</div></div>
-      <div class="sum-item"><div class="sum-num">128</div><div class="sum-label">网络资产</div></div>
+    <section class="summary">
+      <div class="sum"><div class="n">14</div><div class="l">扫描维度</div></div>
+      <div class="sum"><div class="n">3</div><div class="l">High</div></div>
+      <div class="sum"><div class="n">42</div><div class="l">权限</div></div>
+      <div class="sum"><div class="n">1,852</div><div class="l">文件</div></div>
+      <div class="sum"><div class="n">128</div><div class="l">网络资产</div></div>
+      <div class="sum"><div class="n">86</div><div class="l">可疑字符串</div></div>
     </section>
     <div class="content">
-      <div class="toolbar"><input class="search" id="search" placeholder="搜索 Finding / 域名 / SO / 类名 / 权限 / 规则 ID..."><button class="btn" onclick="filterSeverity('critical')">Critical</button><button class="btn" onclick="filterSeverity('high')">High</button><button class="btn" onclick="filterSeverity('')">全部</button><button class="btn" onclick="window.print()">打印</button></div>
+      <div class="toolbar">
+        <input id="search" placeholder="搜索报告内容...">
+        <button class="btn" onclick="filterSeverity('high')">High</button>
+        <button class="btn" onclick="filterSeverity('')">全部</button>
+        <button class="btn" onclick="toggleTheme()">切换主题</button>
+      </div>
 
-      <section class="section" id="scan-plan"><div class="section-head"><h2>1.2 扫描计划：通用基线必扫 + Profile 追加/加权</h2><span class="pill green">Baseline 未丢失</span></div><div class="section-body profile-band"><div class="profile-box"><h3>实际执行策略</h3><p class="muted">V5.2 中 Profile 只是增强包。无论选择外挂分析、隐私合规还是游戏安全，基础信息、签名、权限、组件、SDK、域名、加解密、敏感信息、代码安全能力、WebView、加固等通用基线都会完整执行。</p><div class="chips"><span class="chip">app-recon / default</span><span class="chip">cheat-analysis / user</span><span class="chip">game-security / auto 0.72</span><span class="chip">sdk-supply-chain / auto 0.67</span></div></div><table><tr><th>来源</th><th>维度数</th><th>说明</th></tr><tr><td>Common Baseline</td><td>33</td><td>基础身份、签名、Manifest、权限、组件、SDK、网络、加解密、敏感信息与代码安全能力等</td></tr><tr><td>App Type Enhancer</td><td>4</td><td>识别为 game + hybrid + suspected_cheat</td></tr><tr><td>Profile Enhancer</td><td>11</td><td>外挂、游戏安全、SDK 供应链专项</td></tr><tr><td>Dynamic Enhancer</td><td>5</td><td>runtime / network / logcat / maps / filesystem</td></tr></table></div></section>
+      <section class="section" id="plan">
+        <div class="section-head"><h2>扫描计划 / 工具集 / 包名白名单</h2><span class="pill">相对路径展示</span></div>
+        <div class="section-body">
+          <table><tr><th>工具</th><th>版本</th><th>状态</th><th>相对路径</th><th>入口</th></tr>
+            <tr><td>jadx</td><td>v1.5.2</td><td><span class="sev low">present</span></td><td class="mono">tools/jadx</td><td class="mono">tools/jadx/bin/jadx.bat</td></tr>
+            <tr><td>apktool</td><td>2.12.0</td><td><span class="sev low">present</span></td><td class="mono">tools/apktool</td><td class="mono">tools/apktool/apktool.jar</td></tr>
+          </table>
+          <div class="grid four" style="margin-top:12px">
+            <div class="mini"><div class="n">54</div><div class="l">白名单规则</div></div>
+            <div class="mini"><div class="n">8,214</div><div class="l">跳过类</div></div>
+            <div class="mini"><div class="n">32,017</div><div class="l">跳过方法</div></div>
+            <div class="mini"><div class="n">411</div><div class="l">包名字符串</div></div>
+          </div>
+          <div class="chips" style="margin-top:10px"><span class="chip">android.*</span><span class="chip">androidx.*</span><span class="chip">com.google.android.gms.*</span><span class="chip">com.alipay.sdk.*</span><span class="chip">com.tencent.bugly.*</span></div>
+          <div class="note">白名单命中 DEX 类/方法时跳过风险检测；DEX 全局字符串池只跳过字符串本身命中白名单的内容。SDK 识别仍会展示。</div>
+        </div>
+      </section>
 
-      <section class="section" id="basic"><div class="section-head"><h2>2.1 基本信息</h2><span class="pill green">完成 · 18 项</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">45.2MB</div><div class="l">文件大小</div></div><div class="mini"><div class="n">8</div><div class="l">DEX 文件</div></div><div class="mini"><div class="n">76</div><div class="l">SO 文件</div></div><div class="mini"><div class="n">2</div><div class="l">ABI 架构</div></div></div><table style="margin-top:14px"><tr><th>项目</th><th>详情</th><th>来源</th></tr><tr><td>包名</td><td class="mono">com.example.cheattool</td><td>AndroidManifest.xml</td></tr><tr><td>应用名</td><td>示例商城/游戏辅助样本</td><td>resources.arsc</td></tr><tr><td>版本名称</td><td>3.2.1</td><td>Manifest</td></tr><tr><td>版本号</td><td>321</td><td>Manifest</td></tr><tr><td>最低 SDK</td><td>26 (Android 8.0)</td><td>uses-sdk</td></tr><tr><td>目标 SDK</td><td>33 (Android 13)</td><td>uses-sdk</td></tr><tr><td>编译 SDK</td><td>34</td><td>aapt2</td></tr><tr><td>Application 类</td><td class="mono">.ShopApplication</td><td>Manifest</td></tr><tr><td>启动 Activity</td><td class="mono">.ui.SplashActivity</td><td>intent-filter MAIN/LAUNCHER</td></tr><tr><td>allowBackup</td><td><span class="sev medium">true</span></td><td>Manifest</td></tr><tr><td>原生架构</td><td><span class="chip">arm64-v8a</span> <span class="chip">armeabi-v7a</span></td><td>lib/</td></tr><tr><td>图标</td><td>res/mipmap-xxxhdpi/ic_launcher.png</td><td>Manifest/resources</td></tr></table></div></section>
+      <section class="section" id="permissions">
+        <div class="section-head"><h2>权限信息</h2><span class="pill">全部展示 · 风险排序</span></div>
+        <div class="section-body">
+          <table><tr><th>权限名</th><th>等级</th><th>说明</th></tr>
+            <tr><td class="mono">android.permission.BIND_ACCESSIBILITY_SERVICE</td><td><span class="sev critical">special</span></td><td>特殊高敏权限</td></tr>
+            <tr><td class="mono">android.permission.SYSTEM_ALERT_WINDOW</td><td><span class="sev high">special</span></td><td>悬浮窗</td></tr>
+            <tr><td class="mono">android.permission.ACCESS_FINE_LOCATION</td><td><span class="sev high">dangerous</span></td><td>精确定位</td></tr>
+            <tr><td class="mono">android.permission.INTERNET</td><td><span class="sev info">normal</span></td><td>网络访问</td></tr>
+          </table>
+        </div>
+      </section>
 
-      <section class="section" id="signature"><div class="section-head"><h2>2.2 签名信息</h2><span class="pill green">完成 · 证书有效</span></div><div class="section-body"><table><tr><th>项目</th><th>结果</th><th>关注点</th></tr><tr><td>V1 签名</td><td><span class="pill green">有效</span></td><td>兼容旧系统</td></tr><tr><td>V2 签名</td><td><span class="pill green">有效</span></td><td>完整性保护</td></tr><tr><td>V3 签名</td><td><span class="pill green">有效</span></td><td>支持 key rotation</td></tr><tr><td>V4/idsig</td><td><span class="pill blue">未发现</span></td><td>普通 APK 可接受</td></tr><tr><td>签名算法</td><td>SHA256withRSA</td><td>-</td></tr><tr><td>证书 SHA1</td><td class="mono">AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD</td><td>-</td></tr><tr><td>签发者</td><td>CN=Example Inc, OU=Mobile, O=Example, L=Beijing, C=CN</td><td>-</td></tr><tr><td>Debug 证书</td><td><span class="pill green">否</span></td><td>-</td></tr></table></div></section>
+      <section class="section" id="files">
+        <div class="section-head"><h2>文件清单</h2><span class="pill">每层最多 999 项</span></div>
+        <div class="section-body">
+          <div class="note">目录和文件分开展示；assets、lib 默认展开，其他目录可点击展开。</div>
+          <div class="file-tree">
+            <details open><summary><span class="dir">📁 assets/</span> <span class="muted">126 项</span></summary><div class="indent"><span class="file">📄 config.json</span></div><div class="indent"><span class="file">📄 strings.txt</span></div></details>
+            <details open><summary><span class="dir">📁 lib/</span> <span class="muted">76 项</span></summary><div class="indent"><span class="dir">📁 arm64-v8a/</span></div><div class="indent"><span class="file">📄 libsample.so</span></div></details>
+            <details><summary><span class="dir">📁 res/</span> <span class="muted">487 项</span></summary><div class="indent">点击后展开</div></details>
+          </div>
+        </div>
+      </section>
 
-      <section class="section" id="manifest"><div class="section-head"><h2>2.3 Manifest 安全画像</h2><span class="pill orange">2 个关注项</span></div><div class="section-body"><table><tr><th>属性</th><th>值</th><th>评级</th><th>说明</th></tr><tr><td>debuggable</td><td>false</td><td><span class="sev low">Low</span></td><td>未开启调试</td></tr><tr><td>allowBackup</td><td>true</td><td><span class="sev medium">Medium</span></td><td>可能允许备份敏感数据</td></tr><tr><td>usesCleartextTraffic</td><td>true</td><td><span class="sev high">High</span></td><td>允许 HTTP 明文流量</td></tr><tr><td>networkSecurityConfig</td><td class="mono">@xml/network_security_config</td><td><span class="sev info">Info</span></td><td>已配置网络安全策略</td></tr><tr><td>requestLegacyExternalStorage</td><td>false</td><td><span class="sev low">Low</span></td><td>-</td></tr></table></div></section>
+      <section class="section" id="network">
+        <div class="section-head"><h2>域名与 IP</h2><span class="pill">四页签 · 全量展示</span></div>
+        <div class="section-body">
+          <div class="chips"><span class="pill">域名 (72)</span><span class="chip">IP 地址 (18)</span><span class="chip">URL (31)</span><span class="chip">HTTP / 内网 (7)</span></div>
+          <table><tr><th>值</th><th>来源</th><th>分类/风险</th></tr>
+            <tr><td class="mono">10.0.2.2</td><td>classes*.dex</td><td><span class="sev high">内网 IP</span></td></tr>
+            <tr><td class="mono">http://debug.example.local/api</td><td>assets/config.json</td><td><span class="sev medium">HTTP URL</span></td></tr>
+            <tr><td class="mono">api.example.com</td><td>classes*.dex</td><td><span class="sev info">外网域名</span></td></tr>
+          </table>
+          <div class="note">已过滤包名、系统属性、共享库文件名等伪域名；检测项直接在报告中展示。</div>
+        </div>
+      </section>
 
-      <section class="section" id="permissions"><div class="section-head"><h2>2.4 权限信息</h2><span class="pill orange">42 项 · 9 危险 · 3 特殊</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">42</div><div class="l">权限总数</div></div><div class="mini"><div class="n" style="color:var(--high)">9</div><div class="l">危险权限</div></div><div class="mini"><div class="n" style="color:var(--danger)">3</div><div class="l">特殊/高敏</div></div><div class="mini"><div class="n">6</div><div class="l">厂商权限</div></div></div><table style="margin-top:14px"><tr><th>权限名</th><th>等级</th><th>Profile 相关性</th><th>说明</th></tr><tr><td class="mono">android.permission.SYSTEM_ALERT_WINDOW</td><td><span class="sev high">special</span></td><td>cheat-analysis +3</td><td>悬浮窗控制面板常见权限</td></tr><tr><td class="mono">android.permission.BIND_ACCESSIBILITY_SERVICE</td><td><span class="sev critical">high-sensitive</span></td><td>cheat-analysis +4 / privacy +3</td><td>自动点击、读取界面内容</td></tr><tr><td class="mono">android.permission.CAMERA</td><td><span class="sev high">dangerous</span></td><td>privacy +2</td><td>拍摄照片和视频</td></tr><tr><td class="mono">android.permission.ACCESS_FINE_LOCATION</td><td><span class="sev high">dangerous</span></td><td>privacy +3</td><td>精确位置</td></tr><tr><td class="mono">android.permission.INTERNET</td><td><span class="sev info">normal</span></td><td>baseline</td><td>访问网络</td></tr></table></div></section>
+      <section class="section" id="crypto">
+        <div class="section-head"><h2>加解密算法与编码识别</h2><span class="pill">按类型排序</span></div>
+        <div class="section-body">
+          <table><tr><th>类型</th><th>长度</th><th>来源</th><th>置信度</th><th>参考明文</th><th>原始值</th></tr>
+            <tr><td>Base64</td><td>32</td><td>classes*.dex</td><td>94%</td><td class="mono">alice:secret_password</td><td class="mono">YWxpY2U6c2VjcmV0X3Bhc3N3b3Jk</td></tr>
+            <tr><td>Hex</td><td>32</td><td>assets/config.json</td><td>92%</td><td class="mono">—</td><td class="mono">0123456789abcdef0123456789abcdef</td></tr>
+          </table>
+          <div class="note">“参考明文”只是静态尝试解码，不代表业务解密结论。</div>
+        </div>
+      </section>
 
-      <section class="section" id="components"><div class="section-head"><h2>2.5 四大组件与暴露面</h2><span class="pill orange">31 项 · 4 个暴露入口</span></div><div class="section-body"><div class="grid four"><div class="mini" id="activity"><div class="n">14</div><div class="l">Activity</div></div><div class="mini" id="service"><div class="n">6</div><div class="l">Service</div></div><div class="mini" id="receiver"><div class="n">7</div><div class="l">Receiver</div></div><div class="mini" id="provider"><div class="n">4</div><div class="l">Provider</div></div></div><div class="subsection"><h3>2.5.1 Activity / Deep Link</h3><table><tr><th>名称</th><th>导出</th><th>Intent / Scheme</th><th>风险</th></tr><tr><td class="mono">.ui.SplashActivity</td><td>false</td><td>MAIN/LAUNCHER</td><td><span class="sev info">Info</span></td></tr><tr><td class="mono">.ui.LoginActivity</td><td>true</td><td id="deeplink">scheme: shopdemo://login</td><td><span class="sev medium">Medium</span></td></tr><tr><td class="mono">.ui.DebugPanelActivity</td><td>true</td><td>action: DEBUG_PANEL</td><td><span class="sev high">High</span></td></tr></table></div><div class="subsection"><h3>2.5.2 Service / Receiver / Provider</h3><table><tr><th>类型</th><th>名称</th><th>导出</th><th>说明</th></tr><tr><td>Service</td><td class="mono">.access.AutoClickService</td><td>false</td><td>无障碍自动点击服务</td></tr><tr><td>Service</td><td class="mono">.floatwindow.FloatControlService</td><td>true</td><td>悬浮窗控制服务</td></tr><tr><td>Receiver</td><td class="mono">.receiver.BootReceiver</td><td>false</td><td>开机启动监听</td></tr><tr><td>Provider</td><td class="mono">.provider.FileProvider</td><td>false</td><td>文件共享路径</td></tr></table></div></div></section>
+      <section class="section" id="plaintext">
+        <div class="section-head"><h2>明文字符串 / 敏感信息</h2><span class="pill">全部可疑项展示</span></div>
+        <div class="section-body">
+          <table><tr><th>类型</th><th>等级</th><th>来源</th><th>原始内容</th></tr>
+            <tr><td>API Key / Token</td><td><span class="sev high">high</span></td><td>classes*.dex</td><td class="mono">api_key=ak_live_12ab34567890efgh89cd</td></tr>
+            <tr><td>Internal / Debug</td><td><span class="sev medium">medium</span></td><td>assets/config.json</td><td class="mono">debug.api=http://debug.example.local/api</td></tr>
+          </table>
+          <div class="note">所有检测值原样展示；全量字符串仍通过 <a href="attachments/strings.txt">attachments/strings.txt</a> 提供。</div>
+        </div>
+      </section>
 
-      <section class="section" id="files"><div class="section-head"><h2>2.6 文件清单</h2><span class="pill green">1,852 文件</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">1,852</div><div class="l">文件总数</div></div><div class="mini"><div class="n">8</div><div class="l">DEX</div></div><div class="mini"><div class="n">76</div><div class="l">SO</div></div><div class="mini"><div class="n" style="color:var(--high)">12</div><div class="l">脚本/配置</div></div></div><div class="note">目录与文件明确区分；assets、lib 默认递归展开，每个目录层级最多显示 100 项。</div><div class="file-tree"><div><span class="dir">▼ 📁 assets/</span> <span class="muted">126 项</span></div><div class="indent"><span class="dir">▼ 📁 inject/</span></div><div class="indent"><span class="file">📄 Inject</span></div><div class="indent"><span class="file">📄 config.txt</span></div><div><span class="dir">▼ 📁 lib/</span></div><div class="indent"><span class="dir">▼ 📁 arm64-v8a/</span></div><div class="indent"><span class="file">📄 libsubstrate.so</span></div><div class="indent"><span class="file">📄 libspeed.so</span></div><div><span class="dir">▶ 📁 res/</span> <span class="muted">487 项</span></div><div><span class="file">📄 classes.dex</span> <span class="muted">6.2 MB</span></div></div><div class="note">📎 <a href="attachments/file-manifest.json">查看完整文件清单附件</a></div></div></section>
-
-      <section class="section" id="sdk"><div class="section-head"><h2>2.7 三方 SDK / 供应链画像</h2><span class="pill blue">28 个 SDK</span></div><div class="section-body"><table><tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>证据</th><th>关注</th></tr><tr><td>支付宝 SDK</td><td>支付</td><td>NATIVE + DEX</td><td>libalipay.so / com.alipay.sdk</td><td><span class="sev medium">支付链路</span></td></tr><tr><td>友盟推送</td><td>推送/统计</td><td>SERVICE + RECEIVER</td><td>com.umeng.message</td><td><span class="sev medium">隐私相关</span></td></tr><tr><td>高德地图 SDK</td><td>地图定位</td><td>NATIVE + DEX</td><td>restapi.amap.com</td><td><span class="sev high">位置相关</span></td></tr><tr><td>Flutter 引擎</td><td>跨平台框架</td><td>NATIVE</td><td>libflutter.so</td><td><span class="sev info">框架</span></td></tr><tr><td>Substrate</td><td>Hook 框架</td><td>NATIVE</td><td>libsubstrate.so / MSHookFunction</td><td><span class="sev critical">外挂相关</span></td></tr></table></div></section>
-
-      <section class="section" id="packer"><div class="section-head"><h2>2.8 加固 / 混淆 / 反分析</h2><span class="pill orange">5 个关注项</span></div><div class="section-body"><div class="grid two"><table><tr><th>项目</th><th>结果</th></tr><tr><td>壳类型</td><td><span class="pill blue">未命中主流加固</span></td></tr><tr><td>DEX 保护</td><td>轻度混淆</td></tr><tr><td>SO stripped</td><td>部分 SO stripped</td></tr><tr><td>反调试</td><td><span class="sev high">TracerPid / ptrace 线索</span></td></tr><tr><td>反 Hook</td><td><span class="sev medium">Frida/Xposed 字符串</span></td></tr></table><div class="note warnnote">检测覆盖腾讯加固、360、梆梆、网易易盾、几维、顶像、蚂蚁、阿里聚安全等特征；未命中不代表没有保护，仅代表未匹配当前规则库。</div></div></div></section>
-
-      <section class="section" id="network"><div class="section-head"><h2>2.9 域名与 IP</h2><span class="pill orange">128 条网络资产</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">72</div><div class="l">域名</div></div><div class="mini"><div class="n">18</div><div class="l">IP</div></div><div class="mini"><div class="n">31</div><div class="l">URL</div></div><div class="mini"><div class="n" style="color:var(--high)">7</div><div class="l">HTTP/内网</div></div></div><div class="chips"><span class="pill green">域名 (72)</span><span class="chip">IP 地址 (18)</span><span class="chip">URL (31)</span><span class="chip">HTTP / 内网 (7)</span></div><table><tr><th>域名</th><th>来源</th><th>分类</th></tr><tr><td class="mono">api.shop.example.com</td><td>classes*.dex</td><td>外网</td></tr><tr><td class="mono">log.umeng.com</td><td>classes*.dex</td><td>SDK</td></tr><tr><td class="mono">cdn.example.org</td><td>assets/config.json</td><td>外网</td></tr></table><div class="note">已过滤 Java/Android 包名、系统属性和共享库文件名等伪域名；每个页签最多显示 100 项。📎 <a href="attachments/network-assets.json">查看完整网络资产附件</a></div></div></section>
-
-      <section class="section" id="cryptography"><div class="section-head"><h2>2.10 加解密算法与编码识别</h2><span class="pill orange">7 类算法 · 3 个弱配置</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">7</div><div class="l">算法/密钥设施</div></div><div class="mini"><div class="n">4</div><div class="l">Transformation</div></div><div class="mini"><div class="n">18</div><div class="l">编码值线索</div></div><div class="mini"><div class="n" style="color:var(--high)">3</div><div class="l">弱算法/配置</div></div></div><table style="margin-top:14px"><tr><th>算法/设施</th><th>类别</th><th>来源/原始值</th><th>关注</th></tr><tr><td>AES</td><td>对称加密</td><td class="mono">AES/GCM/NoPadding, AES/ECB/PKCS5Padding</td><td><span class="sev high">ECB 命中</span></td></tr><tr><td>RSA</td><td>非对称加密</td><td class="mono">RSA/ECB/PKCS1Padding</td><td><span class="sev high">未使用 OAEP</span></td></tr><tr><td>Base64</td><td>编码线索</td><td class="mono">YWxpY2U6c2VjcmV0X3Bhc3N3b3Jk</td><td>原始值</td></tr></table><div class="note">编码线索直接展示原始值；完整结果见 attachments/cryptography-encoded-values.json。</div></div></section>
-
-      <section class="section" id="plaintext"><div class="section-head"><h2>2.11 明文字符串 / 敏感信息</h2><span class="pill orange">12 项可疑</span></div><div class="section-body"><div class="chips"><span class="pill green">全部可疑 (12)</span><span class="chip">高危泄露 (3)</span></div><table><tr><th>类型</th><th>原始内容</th><th>位置</th><th>等级</th></tr><tr><td>API Key</td><td class="mono">api_key=ak_live_12ab34567890efgh89cd</td><td>classes.dex</td><td><span class="sev high">High</span></td></tr><tr><td>Base64</td><td class="mono">YWxpY2U6c2VjcmV0X3Bhc3N3b3Jk</td><td>classes2.dex</td><td><span class="sev medium">Medium</span></td></tr><tr><td>脚本配置</td><td class="mono">task_url=https://script-update.example.com/task/version.txt</td><td>assets/inject/config.txt</td><td><span class="sev high">High</span></td></tr></table><div class="note">报告不做脱敏，每个页签最多显示 100 项。📎 <a href="attachments/sensitive-findings.json">全部可疑结果</a> · <a href="attachments/strings.txt">全量字符串</a></div></div></section>
-
-      <section class="section" id="webview"><div class="section-head"><h2>2.12 WebView / Hybrid 分析</h2><span class="pill orange">3 个关注项</span></div><div class="section-body"><table><tr><th>项目</th><th>结果</th><th>风险</th></tr><tr><td>JavaScript</td><td>enabled</td><td><span class="sev medium">Medium</span></td></tr><tr><td>addJavascriptInterface</td><td class="mono">NativeBridge, PayBridge</td><td><span class="sev high">High</span></td></tr><tr><td>Mixed Content</td><td>允许</td><td><span class="sev medium">Medium</span></td></tr><tr><td>file access</td><td>未发现开启</td><td><span class="sev low">Low</span></td></tr></table></div></section>
-
-      <section class="section" id="apptype"><div class="section-head"><h2>2.13 App 类型识别</h2><span class="pill purple">多类型叠加</span></div><div class="section-body"><div class="grid four"><div class="mini"><div class="n">game</div><div class="l">置信度 0.78</div></div><div class="mini"><div class="n">hybrid</div><div class="l">置信度 0.69</div></div><div class="mini"><div class="n" style="color:var(--danger)">cheat_tool</div><div class="l">置信度 0.86</div></div><div class="mini"><div class="n">flutter</div><div class="l">置信度 0.63</div></div></div><table style="margin-top:14px"><tr><th>类型</th><th>证据</th><th>触发 Profile</th></tr><tr><td>game</td><td>游戏资源包、libgame.so、Unity/Cocos 字符串</td><td>game-security</td></tr><tr><td>cheat_tool</td><td>悬浮窗、ptrace、Substrate、脚本更新 URL</td><td>cheat-analysis</td></tr><tr><td>hybrid</td><td>WebView + JSBridge</td><td>hybrid-webview</td></tr></table></div></section>
-
-      <section class="section" id="code-security"><div class="section-head"><h2>2.14 代码安全能力与风险线索</h2><span class="pill orange">6 类能力</span></div><div class="section-body"><table><tr><th>能力/风险</th><th>证据</th><th>等级</th><th>说明</th></tr><tr><td>动态代码加载</td><td class="mono">DexClassLoader / loadDex</td><td><span class="sev high">High</span></td><td>热修复或插件能力，需校验载荷签名</td></tr><tr><td>系统命令执行</td><td class="mono">Runtime.exec / ProcessBuilder</td><td><span class="sev high">High</span></td><td>需检查参数来源与白名单</td></tr><tr><td>TLS 校验绕过</td><td class="mono">TrustAll / setHostnameVerifier</td><td><span class="sev high">High</span></td><td>可能放宽证书或主机名校验</td></tr><tr><td>Native Hook/注入</td><td class="mono">PTRACE_ATTACH / MSHookFunction</td><td><span class="sev high">High</span></td><td>外挂与对抗分析高相关</td></tr><tr><td>设备标识采集</td><td class="mono">getImei / OAID</td><td><span class="sev medium">Medium</span></td><td>隐私合规复核</td></tr><tr><td>剪贴板读取</td><td class="mono">ClipboardManager / getPrimaryClip</td><td><span class="sev medium">Medium</span></td><td>仅应在用户主动操作时访问</td></tr></table><div class="note">命中表示存在静态能力线索，需要结合调用链和业务上下文复核，不等同于已证实漏洞。</div></div></section>
-
-      <section class="section" id="profiles"><div class="section-head"><h2>3.1 Profile 专题分析总览</h2><span class="pill purple">4 个 Profile</span></div><div class="section-body"><table><tr><th>Profile</th><th>来源</th><th>专项维度</th><th>风险加权</th></tr><tr><td>app-recon</td><td>默认</td><td>通用基线完整画像</td><td>标准</td></tr><tr><td>cheat-analysis</td><td>用户指定</td><td>Hook、注入、脚本、悬浮窗、自动点击、躲避手段</td><td>高</td></tr><tr><td>game-security</td><td>自动推荐</td><td>游戏引擎、资源、热更新、反调试</td><td>中高</td></tr><tr><td>sdk-supply-chain</td><td>自动推荐</td><td>SDK 厂商、版本、隐私 SDK、Native 依赖</td><td>中</td></tr></table></div></section>
-
-      <section class="section" id="cheat"><div class="section-head"><h2>3.2 外挂分析 Profile</h2><span class="pill red">cheat-analysis</span></div><div class="section-body"><div class="grid three"><div class="mini"><div class="n" style="color:var(--danger)">复合外挂</div><div class="l">破解包 + 修改器 + 脚本辅助</div></div><div class="mini"><div class="n">0.86</div><div class="l">外挂置信度</div></div><div class="mini"><div class="n" style="color:var(--high)">9</div><div class="l">外挂特征</div></div></div><div class="subsection" id="cheat-chain"><h3>3.2.1 外挂原理链路</h3><div class="chain"><div class="step"><div class="dot">1</div><div class="step-card"><strong>悬浮窗控制台</strong><br><span class="muted">SYSTEM_ALERT_WINDOW + FloatControlService，提供开关、倍率、脚本选择。</span></div></div><div class="step"><div class="dot">2</div><div class="step-card"><strong>目标进程选择</strong><br><span class="muted">读取进程列表，匹配目标游戏包名。</span></div></div><div class="step"><div class="dot">3</div><div class="step-card"><strong>ptrace 注入</strong><br><span class="muted">assets/inject/Inject + PTRACE_ATTACH + /proc/&lt;pid&gt;/maps。</span></div></div><div class="step"><div class="dot">4</div><div class="step-card"><strong>加载 Hook SO</strong><br><span class="muted">dlopen 加载 libsubstrate.so / libspeed.so，命中 MSHookFunction。</span></div></div><div class="step"><div class="dot">5</div><div class="step-card"><strong>脚本自动化与加速</strong><br><span class="muted">脚本云更新 + gettimeofday/clock_gettime Hook + AccessibilityService 自动点击。</span></div></div></div></div><table><tr><th>专项能力</th><th>命中证据</th><th>等级</th></tr><tr><td>Native Hook</td><td class="mono">libsubstrate.so / MSHookFunction</td><td><span class="sev critical">Critical</span></td></tr><tr><td>进程注入</td><td class="mono">assets/inject/Inject / ptrace</td><td><span class="sev critical">Critical</span></td></tr><tr><td>游戏加速</td><td class="mono">gettimeofday / clock_gettime</td><td><span class="sev high">High</span></td></tr><tr><td>脚本自动化</td><td class="mono">assets/scripts/main.lua / ScriptRunner</td><td><span class="sev high">High</span></td></tr><tr><td>躲避手段</td><td class="mono">TracerPid / frida / qemu</td><td><span class="sev high">High</span></td></tr></table></div></section>
-
-      <section class="section" id="privacy"><div class="section-head"><h2>3.3 隐私合规 Profile</h2><span class="pill orange">privacy-compliance</span></div><div class="section-body"><table><tr><th>隐私项</th><th>发现</th><th>说明</th></tr><tr><td>位置权限</td><td><span class="sev high">ACCESS_FINE_LOCATION</span></td><td>地图 SDK 与精确定位权限同时存在</td></tr><tr><td>设备标识</td><td>IMEI/Android ID/OAID API 线索</td><td>需检查合规弹窗与最小必要</td></tr><tr><td>广告/统计 SDK</td><td>友盟、高德、Bugly</td><td>需在隐私清单披露</td></tr><tr><td>隐私政策 URL</td><td class="mono">https://www.example.com/privacy.html</td><td>已发现</td></tr></table></div></section>
-
-      <section class="section" id="game"><div class="section-head"><h2>3.4 游戏安全 Profile</h2><span class="pill blue">game-security</span></div><div class="section-body"><table><tr><th>维度</th><th>发现</th><th>说明</th></tr><tr><td>游戏引擎</td><td>Unity/Cocos 线索</td><td>资源包与 Native SO 命中</td></tr><tr><td>热更新</td><td class="mono">assets/hotfix/config.json</td><td>需确认签名校验</td></tr><tr><td>反调试</td><td>ptrace / TracerPid</td><td>存在基础对抗</td></tr><tr><td>外挂攻击面</td><td>时间函数、输入模拟、脚本自动化</td><td>应接入服务端校验</td></tr></table></div></section>
-
-      <section class="section" id="supply"><div class="section-head"><h2>3.5 SDK 供应链 Profile</h2><span class="pill purple">sdk-supply-chain</span></div><div class="section-body"><table><tr><th>类别</th><th>数量</th><th>代表 SDK</th><th>建议</th></tr><tr><td>支付</td><td>2</td><td>支付宝、微信支付</td><td>核对版本与签名</td></tr><tr><td>统计/崩溃</td><td>3</td><td>友盟、Bugly</td><td>合规披露</td></tr><tr><td>地图/定位</td><td>1</td><td>高德</td><td>权限最小化</td></tr><tr><td>Hook/脚本</td><td>2</td><td>Substrate、Lua</td><td><span class="sev critical">非普通业务 SDK</span></td></tr></table></div></section>
-
-      <section class="section" id="dynamic"><div class="section-head"><h2>4.1 动态分析结果</h2><span class="pill blue">standard</span></div><div class="section-body"><table><tr><th>采集器</th><th>结果</th><th>摘要</th></tr><tr><td>running_app</td><td><span class="pill green">完成</span></td><td>PID 23891，启动 SplashActivity</td></tr><tr><td>network</td><td><span class="pill green">完成</span></td><td>连接 script-update.example.com:443 与 log.umeng.com</td></tr><tr><td>logcat</td><td><span class="pill orange">发现关键词</span></td><td>ScriptRunner init / load libspeed.so</td></tr><tr><td>maps</td><td><span class="pill orange">命中</span></td><td>libsubstrate.so 已加载</td></tr><tr><td>filesystem</td><td><span class="pill orange">新增文件</span></td><td>/sdcard/Android/data/.../scripts/task.lua</td></tr></table></div></section>
-
-      <section class="section" id="findings"><div class="section-head"><h2>4.2 重点 Findings 与证据</h2><span class="pill red">25 个关注项</span></div><div class="section-body"><div class="finding critical" data-sev="critical"><div class="finding-head"><strong>FIND-CHEAT-HOOK-0001：发现 Native Hook 框架</strong><span class="sev critical">Critical</span></div><div class="finding-body">样本包含 Substrate Hook 框架及 MSHookFunction 字符串，结合动态 maps 发现 libsubstrate.so 被加载。<div class="evidence mono">Evidence: lib/arm64-v8a/libsubstrate.so; symbol/string: MSHookFunction; dynamic maps: /data/app/.../libsubstrate.so</div></div></div><div class="finding critical" data-sev="critical"><div class="finding-head"><strong>FIND-CHEAT-INJECT-0002：发现 ptrace 注入链路</strong><span class="sev critical">Critical</span></div><div class="finding-body">assets/inject/Inject 与 Native 字符串 PTRACE_ATTACH、/proc/%d/maps 同时出现，符合进程注入器特征。<div class="evidence mono">Evidence: assets/inject/Inject; lib/arm64-v8a/libmqm.so; string: PTRACE_ATTACH</div></div></div><div class="finding high" data-sev="high"><div class="finding-head"><strong>FIND-MANIFEST-CLEARTEXT-0003：允许 HTTP 明文流量</strong><span class="sev high">High</span></div><div class="finding-body">Manifest 设置 usesCleartextTraffic=true，且 DEX 字符串包含 http://debug.shop.local/api/test。<div class="evidence mono">Evidence: AndroidManifest.xml application@usesCleartextTraffic=true; classes3.dex string http://debug.shop.local/api/test</div></div></div><div class="finding high" data-sev="high"><div class="finding-head"><strong>FIND-A11Y-AUTOINPUT-0004：发现无障碍自动点击服务</strong><span class="sev high">High</span></div><div class="finding-body">Manifest 中声明 AccessibilityService，DEX 中发现 dispatchGesture 与 ScriptRunner 调用链。<div class="evidence mono">Evidence: .access.AutoClickService; dispatchGesture; assets/scripts/main.lua</div></div></div></div></section>
-
-      <section class="section" id="ioc"><div class="section-head"><h2>4.3 IOC / 可复核线索</h2><span class="pill purple">18 条</span></div><div class="section-body"><table><tr><th>类型</th><th>值</th><th>来源</th><th>Profile</th></tr><tr><td>SO</td><td class="mono">libsubstrate.so</td><td>lib/arm64-v8a</td><td>cheat-analysis</td></tr><tr><td>SO</td><td class="mono">libspeed.so</td><td>lib/arm64-v8a</td><td>cheat-analysis</td></tr><tr><td>文件</td><td class="mono">assets/inject/Inject</td><td>APK assets</td><td>cheat-analysis</td></tr><tr><td>域名</td><td class="mono">script-update.example.com</td><td>DEX 字符串</td><td>cheat-analysis</td></tr><tr><td>组件</td><td class="mono">.access.AutoClickService</td><td>Manifest</td><td>cheat-analysis</td></tr></table></div></section>
-
-      <section class="section" id="advice"><div class="section-head"><h2>4.4 总结与建议</h2><span class="pill green">可交付摘要</span></div><div class="section-body"><div class="note">该样本在通用基线层面存在明文流量、导出调试入口、敏感权限组合等关注项；在外挂分析 Profile 下，进一步命中 Native Hook、ptrace 注入、脚本自动化、悬浮窗控制和无障碍自动点击等高相关特征。</div><table><tr><th>对象</th><th>建议</th></tr><tr><td>App 安全团队</td><td>关闭明文流量，收敛 exported 组件，审查 WebView JSBridge 与调试入口。</td></tr><tr><td>游戏安全团队</td><td>对速度、位置、伤害、资源变更等关键状态进行服务端校验；检测 ptrace/Hook/悬浮窗/无障碍自动化组合特征。</td></tr><tr><td>隐私合规团队</td><td>核对高敏权限与 SDK 披露，确认隐私政策覆盖定位、设备标识、统计、推送。</td></tr><tr><td>供应链团队</td><td>对所有 SDK 建立版本与厂商清单，重点排查 Hook/脚本/注入类非业务依赖。</td></tr></table></div></section>
+      <section class="section" id="findings">
+        <div class="section-head"><h2>Findings / IOC</h2><span class="pill">风险优先</span></div>
+        <div class="section-body">
+          <table><tr><th>Finding</th><th>等级</th><th>证据</th></tr>
+            <tr class="finding" data-sev="high"><td>允许 HTTP 明文流量</td><td><span class="sev high">high</span></td><td class="mono">application@usesCleartextTraffic=true</td></tr>
+            <tr class="finding" data-sev="medium"><td>发现调试接口</td><td><span class="sev medium">medium</span></td><td class="mono">DebugPanelActivity</td></tr>
+          </table>
+        </div>
+      </section>
     </div>
-    <footer class="footer">app-scan-cli V5.2 prototype · HTML + 相对路径附件 · 通用基线 + Profile 增强包 · 仅用于授权安全分析</footer>
   </main>
 </div>
 <script>
 const search=document.getElementById('search');
-search.addEventListener('input',()=>{const q=search.value.toLowerCase();document.querySelectorAll('.section,.finding').forEach(el=>{el.classList.toggle('hidden',q && !el.innerText.toLowerCase().includes(q));});});
-function filterSeverity(sev){document.querySelectorAll('.finding').forEach(el=>{el.classList.toggle('hidden',sev && el.dataset.sev!==sev);});}
-document.querySelectorAll('.section-head').forEach(h=>h.addEventListener('click',()=>{const b=h.nextElementSibling;if(b)b.classList.toggle('hidden')}));
+search.addEventListener('input',()=>{const q=search.value.toLowerCase();document.querySelectorAll('.section,.finding').forEach(el=>el.classList.toggle('hidden',q&&!el.innerText.toLowerCase().includes(q)))});
+function filterSeverity(sev){document.querySelectorAll('.finding').forEach(el=>el.classList.toggle('hidden',sev&&el.dataset.sev!==sev))}
+function toggleTheme(){document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark'}
 </script>
 </body>
 </html>

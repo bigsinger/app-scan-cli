@@ -16,6 +16,7 @@ from app_scan_cli.core.workspace import Workspace
 from app_scan_cli.core.resource_parser import ResourceParser
 from app_scan_cli.scanners.base import BaseScanner
 from app_scan_cli.integrations.tool_manager import ToolManager
+from app_scan_cli.config.package_whitelist import load_package_whitelist
 from app_scan_cli.utils.logging import configure_androguard_logging
 from androguard.core.apk import APK as AndroguardAPK
 
@@ -96,6 +97,14 @@ class ScanOrchestrator:
         sig_parser = SignatureParser()
         sig_result = sig_parser.parse(target_path)
 
+        whitelist_file = opts.get("whitelist_file") or str(self.workspace.get_package_whitelist_path())
+        whitelist = load_package_whitelist(
+            default_enabled=opts.get("default_whitelist", True),
+            config_path=whitelist_file,
+            extra_patterns=opts.get("whitelist_patterns", []),
+        )
+        whitelist_stats = self._compute_whitelist_stats(whitelist, dex_result)
+
         # Build ScanContext
         ctx = ScanContext(
             scan_id=f"scan_{time.strftime('%Y%m%d_%H%M%S')}_{target_path.stem[:12]}",
@@ -103,6 +112,8 @@ class ScanOrchestrator:
             target_type=target_path.suffix.lstrip(".").lower(),
             workspace_dir=ws_dir,
             options=opts,
+            package_whitelist=whitelist,
+            whitelist_stats=whitelist_stats,
             manifest=manifest_data,
             manifest_xml=manifest_xml,
             files=files,
@@ -137,7 +148,13 @@ class ScanOrchestrator:
         ctx.profiles = report.meta["profiles"]
         report.profiles = list(ctx.profiles)
         with ToolManager(self.workspace.get_tools_dir()) as tool_manager:
-            report.tool_status = [status.to_dict() for status in tool_manager.inventory()]
+            report.tool_status = [
+                self._tool_status_to_report(status.to_dict())
+                for status in tool_manager.inventory()
+            ]
+        report.scan_plan = {
+            "whitelist": whitelist.to_report(stats=whitelist_stats),
+        }
 
         # Phase 2: Run common baseline scanners
         for scanner in self.common_scanners:
@@ -171,6 +188,8 @@ class ScanOrchestrator:
         if not opts.get("keep_workspace", False):
             self.workspace.clean_workspace(ws_dir)
 
+        report.findings.sort(key=lambda item: self._severity_rank(item.get("severity", "info")))
+
         # Summary
         total = len(report.sections)
         done = sum(1 for s in report.sections.values() if s.get("status") == "done")
@@ -189,6 +208,40 @@ class ScanOrchestrator:
 
         apk.close()
         return report
+
+    @staticmethod
+    def _severity_rank(severity: str) -> int:
+        return {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(str(severity), 9)
+
+    def _tool_status_to_report(self, status: dict[str, Any]) -> dict[str, Any]:
+        base = Workspace.project_root()
+        for key in ("path", "executable"):
+            value = status.get(key)
+            if not value:
+                continue
+            try:
+                status[key] = Path(value).resolve().relative_to(base).as_posix()
+            except (OSError, ValueError):
+                try:
+                    status[key] = Path(value).resolve().relative_to(Path.cwd().resolve()).as_posix()
+                except (OSError, ValueError):
+                    status[key] = Path(value).as_posix()
+        return status
+
+    @staticmethod
+    def _compute_whitelist_stats(whitelist, dex_result: dict[str, Any]) -> dict[str, Any]:
+        classes = [str(value) for value in dex_result.get("classes", [])]
+        methods = [str(value) for value in dex_result.get("methods", [])]
+        strings = [str(value) for value in dex_result.get("strings", [])]
+        return {
+            "patterns": len(whitelist.patterns),
+            "skipped_classes": sum(1 for value in classes if whitelist.is_whitelisted(value)),
+            "skipped_methods": sum(1 for value in methods if whitelist.is_whitelisted(value)),
+            "skipped_package_like_strings": sum(1 for value in strings if whitelist.is_whitelisted(value)),
+            "total_classes": len(classes),
+            "total_methods": len(methods),
+            "total_strings": len(strings),
+        }
 
     @staticmethod
     def _append_section(report: ScanReport, section: ScanSection):

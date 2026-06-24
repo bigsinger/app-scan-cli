@@ -6,25 +6,26 @@
 <title>app-scan-cli 侦察报告 — {{ report.target.file_name }}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#0d1420;--panel:#162235;--panel2:#1c2b42;--panel3:#101a2a;--border:#2c405c;--text:#e6edf7;--muted:#8fa2bd;--accent:#00d4aa;--danger:#ff4d6d;--high:#ff8a3d;--med:#ffc145;--low:#65d38d;--info:#4fb3ff;--purple:#a78bfa;--link:#8bdcff}
+:root{color-scheme:dark;--bg:#0f172a;--panel:#172033;--panel2:#1f2a3d;--panel3:#111827;--sidebar:#0b1120;--border:#334155;--text:#e5edf7;--heading:#f8fafc;--muted:#9fb0c8;--accent:#14b8a6;--danger:#fb7185;--high:#fb923c;--med:#facc15;--low:#4ade80;--info:#60a5fa;--purple:#a78bfa;--link:#67e8f9;--shadow:0 10px 30px rgba(0,0,0,.25);--header-gradient:linear-gradient(135deg,#111827,#164e63 58%,#0f766e)}
+body[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#ffffff;--panel2:#eef3f8;--panel3:#f8fafc;--sidebar:#f8fafc;--border:#d8e0ea;--text:#223044;--heading:#0f172a;--muted:#66758a;--accent:#0f766e;--danger:#be123c;--high:#c2410c;--med:#a16207;--low:#15803d;--info:#1d4ed8;--purple:#6d28d9;--link:#0369a1;--shadow:0 10px 24px rgba(15,23,42,.08);--header-gradient:linear-gradient(135deg,#ffffff,#e8f3ff 58%,#e5f7f3)}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.62}
 a{color:inherit;text-decoration:none}
 .layout{display:flex;min-height:100vh}
-.sidebar{width:300px;background:#080f1a;border-right:1px solid var(--border);position:fixed;left:0;top:0;bottom:0;overflow-y:auto;padding:16px 14px;z-index:20}
+.sidebar{width:300px;background:var(--sidebar);border-right:1px solid var(--border);position:fixed;left:0;top:0;bottom:0;overflow-y:auto;padding:16px 14px;z-index:20}
 .sidebar::-webkit-scrollbar{width:4px}
 .sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
-.brand{font-weight:800;color:#fff;font-size:16px;display:flex;align-items:center;gap:6px}
+.brand{font-weight:800;color:var(--heading);font-size:16px;display:flex;align-items:center;gap:6px}
 .subtitle{color:var(--muted);font-size:11px;margin:2px 0 16px}
-.nav-title{font-size:11px;color:#fff;font-weight:700;margin:14px 0 4px;padding:5px 8px;background:#101b2c;border-radius:6px;text-transform:uppercase;letter-spacing:.5px}
+.nav-title{font-size:11px;color:var(--heading);font-weight:700;margin:14px 0 4px;padding:5px 8px;background:var(--panel2);border-radius:6px;text-transform:uppercase;letter-spacing:.5px}
 .nav a{display:block;color:#b8c7dc;border-radius:5px;padding:4px 8px;font-size:12.5px;margin:1px 0;transition:all .15s}
 .nav a:hover{background:#14243b;color:var(--accent)}
 .nav .lv2{padding-left:18px;color:#a9bad2}
 .nav .lv3{padding-left:36px;color:#8fa2bd;font-size:11.5px}
 .main{margin-left:300px;width:calc(100% - 300px)}
-.header{padding:28px 34px;background:linear-gradient(135deg,#111d2f,#183653 55%,#142a3c);border-bottom:1px solid var(--border)}
+.header{padding:28px 34px;background:var(--header-gradient);border-bottom:1px solid var(--border)}
 .header h1{font-size:23px;margin-bottom:8px}
 .header .meta{display:flex;flex-wrap:wrap;gap:10px 20px;color:var(--muted);font-size:12.5px}
-.header .meta strong{color:#fff}
+.header .meta strong{color:var(--heading)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .pill,.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid transparent}
 .chip{border-color:var(--border);background:#0f1b2d;color:#cfe0f5}
@@ -35,23 +36,24 @@ a{color:inherit;text-decoration:none}
 .purple{background:rgba(167,139,250,.13);color:var(--purple);border-color:rgba(167,139,250,.25)}
 .summary{display:grid;grid-template-columns:repeat(8,1fr);background:var(--panel2);border-bottom:1px solid var(--border);margin:0}
 .sum-item{text-align:center;padding:14px 8px;border-right:1px solid var(--border)}.sum-item:last-child{border-right:none}
-.sum-num{font-size:22px;font-weight:700;color:#fff;line-height:1.2}
+.sum-num{font-size:22px;font-weight:700;color:var(--heading);line-height:1.2}
 .sum-label{font-size:11px;color:var(--muted);margin-top:1px}
 .content{padding:20px 28px 60px}
-.section{background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;overflow:hidden;transition:border-color .2s}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;overflow:hidden;transition:border-color .2s;box-shadow:var(--shadow)}
 .section:hover{border-color:var(--accent)}
-.section-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;cursor:pointer;user-select:none}
-.section-head h2{font-size:15px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}
+.section-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;cursor:default;user-select:text}
+.section-head h2{font-size:15px;font-weight:600;color:var(--heading);display:flex;align-items:center;gap:8px}
 .section-head .icon{font-size:16px}
 .section-body{padding:4px 18px 16px;border-top:1px solid var(--border)}
 .section-body.hidden{display:none}
 .subsection{margin-top:14px;border:1px solid var(--border);border-radius:6px;padding:12px;background:var(--panel3)}
-.subsection h3{font-size:13px;color:#fff;font-weight:600;margin-bottom:8px}
+.subsection h3{font-size:13px;color:var(--heading);font-weight:600;margin-bottom:8px}
 .subsection h3 .badge{font-size:10px;font-weight:400}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{text-align:left;padding:7px 8px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 td{padding:6px 8px;border-bottom:1px solid rgba(42,64,85,.35);vertical-align:top;word-break:break-all}
 tr:last-child td{border-bottom:none}
+table tr:hover td{background:rgba(96,165,250,.05)}
 .mono{font-family:"SF Mono","Fira Code","Consolas",monospace;font-size:12px}
 .muted{color:var(--muted)}
 .grid{display:grid;gap:8px;margin-top:10px}
@@ -59,7 +61,7 @@ tr:last-child td{border-bottom:none}
 .grid.three{grid-template-columns:1fr 1fr 1fr}
 .grid.four{grid-template-columns:repeat(4,1fr)}
 .mini{background:var(--panel3);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center}
-.mini .n{font-size:20px;font-weight:700;color:#fff}
+.mini .n{font-size:20px;font-weight:700;color:var(--heading)}
 .mini .l{font-size:11px;color:var(--muted);margin-top:1px}
 .sev{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;font-weight:600}
 .sev.critical{background:rgba(255,77,109,.15);color:var(--danger)}
@@ -88,28 +90,37 @@ tr:last-child td{border-bottom:none}
 .finding.critical{border-color:rgba(255,77,109,.35)}
 .finding.high{border-color:rgba(255,138,61,.35)}
 .finding-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-.finding-head strong{font-size:13px;color:#fff}
+.finding-head strong{font-size:13px;color:var(--heading)}
 .finding-body{font-size:12px;color:var(--muted);line-height:1.55}
 .evidence{background:var(--panel);padding:6px 10px;border-radius:4px;margin-top:6px;font-family:monospace;font-size:11px;color:var(--muted);border:1px solid var(--border)}
 .chain{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .step{flex:1;min-width:160px;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--panel3);position:relative}
 .dot{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--bg);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
-.step-card strong{font-size:12px;color:#fff;display:block;margin-bottom:2px}
+.step-card strong{font-size:12px;color:var(--heading);display:block;margin-bottom:2px}
 .step-card span{font-size:11px}
 .profile-band{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;margin-top:8px}
 .profile-box{border:1px solid var(--border);border-radius:6px;padding:12px;background:var(--panel3)}
-.profile-box h3{font-size:13px;color:#fff;margin-bottom:6px}
+.profile-box h3{font-size:13px;color:var(--heading);margin-bottom:6px}
 .footer{text-align:center;padding:24px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)}
 .toolbar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
 .toolbar input{flex:1;min-width:200px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text);font-size:13px}
 .toolbar input::placeholder{color:var(--muted)}
 .toolbar .btn{padding:5px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
 .toolbar .btn:hover{background:var(--panel);border-color:var(--accent)}
+.hidden{display:none!important}
+.theme-toggle{margin-left:auto}
+.section-head .pill{user-select:none}
+.crypto-encoded-table th:nth-child(1),.crypto-encoded-table td:nth-child(1){width:92px;white-space:nowrap}
+.crypto-encoded-table th:nth-child(2),.crypto-encoded-table td:nth-child(2){width:72px;white-space:nowrap}
+.crypto-encoded-table th:nth-child(3),.crypto-encoded-table td:nth-child(3){width:160px;white-space:nowrap}
+.crypto-encoded-table th:nth-child(4),.crypto-encoded-table td:nth-child(4){width:88px;white-space:nowrap}
+.crypto-encoded-table th:nth-child(5),.crypto-encoded-table td:nth-child(5){width:24%}
+.crypto-encoded-table th:nth-child(6),.crypto-encoded-table td:nth-child(6){width:auto}
 @media(max-width:1100px){.sidebar{display:none}.main{margin-left:0;width:100%}.summary{grid-template-columns:repeat(4,1fr)}.grid.four{grid-template-columns:1fr 1fr}.profile-band,.grid.two,.grid.three{grid-template-columns:1fr}.content{padding:14px}.header{padding:20px 16px}}
 @media print{.sidebar,.toolbar{display:none}.main{margin-left:0;width:100%}body{background:#fff;color:#111}.section,.subsection{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}.header{background:#fff;color:#111}.muted{color:#555}.summary{background:#fff}.sum-item{border-color:#ddd}}
 </style>
 </head>
-<body>
+<body data-theme="dark">
 {% macro render_file_nodes(nodes) -%}
 {% for node in nodes %}
 {% if node.type == 'directory' %}
@@ -117,13 +128,13 @@ tr:last-child td{border-bottom:none}
     <summary>📁 <span class="tree-path">{{ node.name }}/</span> <span class="muted">{{ node.child_count }} 项</span></summary>
     {{ render_file_nodes(node.children) }}
 {% if node.omitted_count %}
-    <div class="tree-omitted">… 本层另有 {{ node.omitted_count }} 项，请查看完整文件清单附件</div>
+    <div class="tree-omitted">… 本层另有 {{ node.omitted_count }} 项未渲染（每个目录最多 999 项）</div>
 {% endif %}
 {% if node.depth_limited %}
     <div class="tree-omitted">… 已达到安全展示深度上限</div>
 {% endif %}
 {% if node.collapsed_to_attachment %}
-    <div class="tree-omitted">该目录未内嵌展开，请查看完整文件清单附件</div>
+    <div class="tree-omitted">该目录未内嵌展开</div>
 {% endif %}
   </details>
 {% else %}
@@ -231,6 +242,7 @@ tr:last-child td{border-bottom:none}
   <button class="btn" onclick="filterSev('critical')">Critical</button>
   <button class="btn" onclick="filterSev('high')">High</button>
   <button class="btn" onclick="filterSev('')">全部</button>
+  <button class="btn theme-toggle" id="themeToggle" type="button">切换亮色</button>
   <button class="btn" onclick="window.print()">🖨 打印</button>
 </div>
 
@@ -250,16 +262,33 @@ tr:last-child td{border-bottom:none}
 {% if report.tool_status %}
     <div class="subsection">
       <h3>项目工具集状态</h3>
-      <table><tr><th>工具</th><th>版本</th><th>状态</th><th>说明</th></tr>
+      <table><tr><th>工具</th><th>版本</th><th>状态</th><th>相对路径</th><th>入口</th><th>说明</th></tr>
 {% for tool in report.tool_status %}
         <tr>
           <td>{{ tool.tool_id }}</td>
           <td>{{ tool.version or '—' }}</td>
-          <td><span class="sev {{ 'low' if tool.status == 'present' else 'medium' }}">{{ tool.status }}</span></td>
-          <td class="muted">{{ tool.message or tool.path }}</td>
+          <td><span class="sev {{ 'low' if tool.status in ['present', 'current', 'installed'] else 'medium' }}">{{ tool.status }}</span></td>
+          <td class="mono">{{ tool.path or '—' }}</td>
+          <td class="mono">{{ tool.executable or '—' }}</td>
+          <td class="muted">{{ tool.message or tool.asset_name or '—' }}</td>
         </tr>
 {% endfor %}
       </table>
+    </div>
+{% endif %}
+{% set whitelist = report.scan_plan.get('whitelist', {}) if report.scan_plan else {} %}
+{% if whitelist %}
+    <div class="subsection">
+      <h3>包名白名单</h3>
+{% set wstats = whitelist.get('stats', {}) %}
+      <div class="grid four">
+        <div class="mini"><div class="n">{{ wstats.get('patterns', 0) }}</div><div class="l">规则数</div></div>
+        <div class="mini"><div class="n">{{ wstats.get('skipped_classes', 0) }}</div><div class="l">跳过类</div></div>
+        <div class="mini"><div class="n">{{ wstats.get('skipped_methods', 0) }}</div><div class="l">跳过方法</div></div>
+        <div class="mini"><div class="n">{{ wstats.get('skipped_package_like_strings', 0) }}</div><div class="l">跳过包名字符串</div></div>
+      </div>
+      <div class="chips">{% for item in whitelist.get('patterns', []) %}<span class="chip">{{ item.pattern }}</span>{% endfor %}</div>
+      <div class="note">白名单用于跳过 Android 官方库和主流 SDK 包名下的 DEX 类/方法风险检测；DEX 全局字符串池没有类归属，只跳过字符串本身命中白名单的内容。</div>
     </div>
 {% endif %}
   </div>
@@ -340,16 +369,13 @@ tr:last-child td{border-bottom:none}
     </div>
     <table style="margin-top:12px">
       <tr><th>权限名</th><th>等级</th><th>说明</th></tr>
-{% for p in perm_data.get('permissions', [])[:15] %}
+{% for p in perm_data.get('permissions', []) %}
       <tr>
         <td class="mono">{{ p.name }}</td>
-        <td><span class="sev {{ 'high' if p.protection_level == 'dangerous' else 'critical' if p.protection_level == 'special' else 'info' }}">{{ p.protection_level }}</span></td>
+        <td><span class="sev {{ p.risk_severity }}">{{ p.protection_level }}</span></td>
         <td style="color:var(--muted);font-size:12px">{{ p.name.split('.')[-1] if '.' in p.name else p.name }}</td>
       </tr>
 {% endfor %}
-{% if perm_data.get('permissions', [])|length > 15 %}
-      <tr><td colspan="3" style="text-align:center;color:var(--muted);font-size:12px">还有 {{ perm_data.get('permissions', [])|length - 15 }} 项…</td></tr>
-{% endif %}
     </table>
   </div>
 </section>
@@ -370,16 +396,15 @@ tr:last-child td{border-bottom:none}
 {% if items %}
     <div class="subsection"><h3>2.5.{{ loop.index }} {{ label }} / Deep Link</h3>
     <table><tr><th>名称</th><th>导出</th><th>Intent / Scheme</th><th>风险</th></tr>
-{% for item in items[:100] %}
+{% for item in items %}
       <tr>
         <td class="mono">{{ item.name }}</td>
         <td>{% if item.exported == 'true' %}<span class="sev medium">true</span>{% else %}<span class="sev low">false</span>{% endif %}</td>
-        <td style="color:var(--muted);font-size:12px">{% for f in item.get('intent_filters', [])[:2] %}{% for d in f.get('data', [])[:2] %}{{ d.scheme }}://{{ d.host }}{{ d.path }} {% endfor %}{% endfor %}</td>
-        <td>{% if item.exported == 'true' %}<span class="sev {{ 'high' if key == 'providers' else 'medium' }}">关注</span>{% else %}<span class="sev info">Info</span>{% endif %}</td>
+        <td style="color:var(--muted);font-size:12px">{% for f in item.get('intent_filters', []) %}{% for d in f.get('data', []) %}{{ d.scheme }}://{{ d.host }}{{ d.path }} {% endfor %}{% endfor %}</td>
+        <td>{% if item.whitelisted %}<span class="sev info">白名单跳过</span>{% elif item.exported == 'true' %}<span class="sev {{ item.risk_severity }}">关注</span>{% else %}<span class="sev info">Info</span>{% endif %}</td>
       </tr>
 {% endfor %}
     </table></div>
-{% if items|length > 100 %}<div class="note">当前显示前 100 项，完整组件数据请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
 {% endif %}
 {% endfor %}
   </div>
@@ -396,9 +421,8 @@ tr:last-child td{border-bottom:none}
       <div class="mini"><div class="n">{{ file_data.get('so_count', 0) }}</div><div class="l">SO</div></div>
       <div class="mini"><div class="n" style="color:var(--high)">{{ file_data.get('script_config_count', 0) }}</div><div class="l">脚本/配置</div></div>
     </div>
-    <div class="note">目录与文件已分开展示；<code>assets/</code>、<code>lib/</code> 默认全部展开。每个目录层级最多渲染 {{ file_data.get('tree_max_children', 100) }} 项，避免恶意 APK 导致报告失控。</div>
+    <div class="note">目录与文件已分开展示；<code>assets/</code>、<code>lib/</code> 默认全部展开。其他目录可点击展开；每个目录层级最多渲染 {{ file_data.get('tree_max_children', 999) }} 项，避免恶意 APK 导致报告失控。</div>
     <div class="file-tree">{{ render_file_nodes(file_data.get('file_tree', [])) }}</div>
-    <div class="note">📎 <a class="attachment-link" href="{{ file_data.get('manifest_attachment', 'attachments/file-manifest.json') }}">查看完整文件清单附件</a></div>
   </div>
 </section>
 
@@ -414,16 +438,15 @@ tr:last-child td{border-bottom:none}
     </div>
     <table style="margin-top:10px">
       <tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>证据</th></tr>
-{% for item in sdk_items[:100] %}
+{% for item in sdk_items %}
       <tr>
         <td>{{ item.label }}</td>
         <td>{% set cat = item.category %}{% if cat == '支付' %}<span class="pill orange">💰 {{ cat }}</span>{% elif cat == '推送' %}<span class="pill blue">📬 {{ cat }}</span>{% elif cat == '广告' %}<span class="pill red">📢 {{ cat }}</span>{% elif cat == '框架' %}<span class="pill green">⚡ {{ cat }}</span>{% elif cat == '安全' %}<span class="pill purple">🛡️ {{ cat }}</span>{% else %}<span class="chip">{{ cat }}</span>{% endif %}</td>
         <td><span class="chip">{{ item.match_types }}</span></td>
-        <td class="mono" style="font-size:11px">{{ item.examples[:2]|join(', ') }}</td>
+        <td class="mono" style="font-size:11px">{{ item.examples|join(', ') }}</td>
       </tr>
 {% endfor %}
     </table>
-{% if sdk_items|length > 100 %}<div class="note">当前显示前 100 项，完整 SDK 数据请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
   </div>
 </section>
 
@@ -465,33 +488,33 @@ tr:last-child td{border-bottom:none}
     </div>
     <div class="tab-panel" id="network-domains">
       <table><tr><th>域名</th><th>来源</th><th>分类</th></tr>
-{% for item in net.get('domain_items', [])[:100] %}
+{% for item in net.get('domain_items', []) %}
         <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="chip">{{ item.category }}</span></td></tr>
 {% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到有效域名</td></tr>{% endfor %}
       </table>
     </div>
     <div class="tab-panel" id="network-ips" hidden>
       <table><tr><th>IP 地址</th><th>来源</th><th>分类</th></tr>
-{% for item in net.get('ip_items', [])[:100] %}
+{% for item in net.get('ip_items', []) %}
         <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="sev {{ 'high' if item.category == '内网' else 'info' }}">{{ item.category }}</span></td></tr>
 {% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 IP 地址</td></tr>{% endfor %}
       </table>
     </div>
     <div class="tab-panel" id="network-urls" hidden>
       <table><tr><th>URL</th><th>来源</th><th>协议</th></tr>
-{% for item in net.get('url_items', [])[:100] %}
+{% for item in net.get('url_items', []) %}
         <tr><td class="mono">{{ item.value }}</td><td class="muted">{{ item.source }}</td><td><span class="sev {{ 'medium' if item.category == 'HTTP' else 'info' }}">{{ item.category }}</span></td></tr>
 {% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 URL</td></tr>{% endfor %}
       </table>
     </div>
     <div class="tab-panel" id="network-concerns" hidden>
       <table><tr><th>值</th><th>类型</th><th>来源</th></tr>
-{% for item in net.get('concern_items', [])[:100] %}
+{% for item in net.get('concern_items', []) %}
         <tr><td class="mono">{{ item.value }}</td><td><span class="sev {{ 'high' if item.category == '内网' else 'medium' }}">{{ item.type }}</span></td><td class="muted">{{ item.source }}</td></tr>
 {% else %}<tr><td colspan="3" class="muted" style="text-align:center">未识别到 HTTP 或内网地址</td></tr>{% endfor %}
       </table>
     </div>
-    <div class="note">每个维度最多显示 100 项。📎 <a class="attachment-link" href="{{ net.get('network_attachment', 'attachments/network-assets.json') }}">查看完整网络资产附件</a></div>
+    <div class="note">网络资产直接在报告中全量展示；HTTP 与内网项已按风险优先排序。</div>
   </div>
 </section>
 
@@ -513,7 +536,7 @@ tr:last-child td{border-bottom:none}
         <td><span class="chip">{{ item.name }}</span></td>
         <td>{{ item.family }}</td>
         <td class="muted">{{ item.sources|join(', ') }}</td>
-        <td class="mono">{{ item.examples[:2]|join(' · ') }}</td>
+        <td class="mono">{{ item.examples|join(' · ') }}</td>
       </tr>
 {% else %}
       <tr><td colspan="4" class="muted" style="text-align:center">未识别到明确的加解密算法字符串</td></tr>
@@ -526,15 +549,14 @@ tr:last-child td{border-bottom:none}
 {% endif %}
 {% if crypto.get('encoded_values') %}
     <div class="subsection"><h3>编码与封装线索</h3>
-      <table><tr><th>类型</th><th>长度</th><th>来源</th><th>原始值</th><th>置信度</th></tr>
-{% for item in crypto.encoded_values[:100] %}
-        <tr><td>{{ item.type }}</td><td>{{ item.length }}</td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.value }}</td><td>{{ "%.0f"|format(item.confidence * 100) }}%</td></tr>
+      <table class="crypto-encoded-table"><tr><th>类型</th><th>长度</th><th>来源</th><th>置信度</th><th>参考明文</th><th>原始值</th></tr>
+{% for item in crypto.encoded_values %}
+        <tr><td>{{ item.type }}</td><td>{{ item.length }}</td><td class="muted">{{ item.source }}</td><td>{{ "%.0f"|format(item.confidence * 100) }}%</td><td class="mono">{{ item.reference_plaintext or '—' }}</td><td class="mono">{{ item.value }}</td></tr>
 {% endfor %}
       </table>
-{% if crypto.encoded_values|length > 100 %}<div class="note">当前显示前 100 项。</div>{% endif %}
     </div>
 {% endif %}
-    <div class="note">{{ crypto.get('coverage_note', '') }} 📎 <a class="attachment-link" href="{{ crypto.get('encoded_attachment', 'attachments/cryptography-encoded-values.json') }}">查看完整编码线索附件</a></div>
+    <div class="note">{{ crypto.get('coverage_note', '') }} 编码线索按类型、来源、长度排序；“参考明文”只是对 Base64/Hex/JWT 的静态尝试解码结果，不代表业务解密结论。</div>
   </div>
 </section>
 
@@ -555,19 +577,19 @@ tr:last-child td{border-bottom:none}
     </div>
     <div class="tab-panel" id="plaintext-suspicious">
       <table><tr><th>类型</th><th>等级</th><th>来源</th><th>原始内容</th><th>命中内容</th></tr>
-{% for item in pt.get('suspicious_items', [])[:100] %}
+{% for item in pt.get('suspicious_items', []) %}
         <tr><td>{{ item.type }}</td><td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.content }}</td><td class="mono">{{ item.match }}</td></tr>
 {% else %}<tr><td colspan="5" style="text-align:center;color:var(--accent)">✅ 未发现可疑字符串</td></tr>{% endfor %}
       </table>
     </div>
     <div class="tab-panel" id="plaintext-high" hidden>
       <table><tr><th>类型</th><th>来源</th><th>原始内容</th><th>命中内容</th></tr>
-{% for item in pt.get('high_risk_items', [])[:100] %}
+{% for item in pt.get('high_risk_items', []) %}
         <tr><td><span class="sev high">{{ item.type }}</span></td><td class="muted">{{ item.source }}</td><td class="mono">{{ item.content }}</td><td class="mono">{{ item.match }}</td></tr>
 {% else %}<tr><td colspan="4" class="muted" style="text-align:center">未识别到高危明文泄露</td></tr>{% endfor %}
       </table>
     </div>
-    <div class="note">报告直接显示原始值，不做脱敏。每个页签默认最多显示 100 项。📎 <a class="attachment-link" href="{{ pt.get('sensitive_attachment', 'attachments/sensitive-findings.json') }}">全部可疑结果</a> · <a class="attachment-link" href="{{ pt.get('strings_attachment', 'attachments/strings.txt') }}">全量字符串</a></div>
+    <div class="note">报告直接显示原始值，不做脱敏；全部可疑项与高危项均在当前报告中展示。📎 <a class="attachment-link" href="{{ pt.get('strings_attachment', 'attachments/strings.txt') }}">查看全量字符串附件</a></div>
   </div>
 </section>
 
@@ -578,8 +600,8 @@ tr:last-child td{border-bottom:none}
 {% set wv = report.sections.get('webview', {}).get('data', {}) %}
     <table>
       <tr><th>项目</th><th>结果</th><th>风险</th></tr>
-      <tr><td>JavaScript</td><td>{% if wv.get('javascript_enabled') %}enabled{% else %}未启用{% endif %}</td><td>{% if wv.get('javascript_enabled') %}<span class="sev medium">Medium</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
       <tr><td>addJavascriptInterface</td><td class="mono">{{ wv.get('javascript_interfaces', [])|join(', ') or '未发现' }}</td><td>{% if wv.get('javascript_interfaces', []) %}<span class="sev high">High</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
+      <tr><td>JavaScript</td><td>{% if wv.get('javascript_enabled') %}enabled{% else %}未启用{% endif %}</td><td>{% if wv.get('javascript_enabled') %}<span class="sev medium">Medium</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
       <tr><td>Mixed Content</td><td>{{ '允许' if wv.get('mixed_content_allowed') else '未启用' }}</td><td>{% if wv.get('mixed_content_allowed') %}<span class="sev medium">Medium</span>{% else %}<span class="sev low">Low</span>{% endif %}</td></tr>
       <tr><td>file access</td><td>{{ '开启' if wv.get('file_access_enabled') else '未发现' }}</td><td><span class="sev low">Low</span></td></tr>
     </table>
@@ -670,13 +692,12 @@ tr:last-child td{border-bottom:none}
   <div class="section-head"><h2><span class="icon">🎯</span> 4.3 IOC / 可复核线索</h2><span class="pill purple">{{ report.iocs|length }} 条</span></div>
   <div class="section-body">
     <table><tr><th>类型</th><th>值</th><th>来源</th></tr>
-{% for ioc in report.iocs[:100] %}
+{% for ioc in report.iocs %}
       <tr><td><span class="chip">{{ ioc.type }}</span></td><td class="mono" style="font-size:12px">{{ ioc.value }}</td><td style="color:var(--muted)">{{ ioc.source }}</td></tr>
 {% else %}
       <tr><td colspan="3" style="text-align:center;color:var(--muted)">暂无 IOC 数据</td></tr>
 {% endfor %}
     </table>
-{% if report.iocs|length > 100 %}<div class="note">当前显示前 100 项，完整 IOC 请查看 <a class="attachment-link" href="result.json">result.json</a>。</div>{% endif %}
   </div>
 </section>
 
@@ -692,10 +713,16 @@ tr:last-child td{border-bottom:none}
 </main>
 </div>
 <script>
+const savedTheme=localStorage.getItem('app-scan-cli-theme')||'dark';
+document.body.dataset.theme=savedTheme;
+const themeToggle=document.getElementById('themeToggle');
+function updateThemeLabel(){if(themeToggle)themeToggle.textContent=document.body.dataset.theme==='dark'?'切换亮色':'切换暗色'}
+updateThemeLabel();
+if(themeToggle){themeToggle.addEventListener('click',function(){document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark';localStorage.setItem('app-scan-cli-theme',document.body.dataset.theme);updateThemeLabel()})}
 const search=document.getElementById('searchInput');
 if(search){search.addEventListener('input',function(){const q=this.value.toLowerCase();document.querySelectorAll('.section,.finding').forEach(function(el){el.classList.toggle('hidden',q&&!el.innerText.toLowerCase().includes(q))})})}
 function filterSev(sev){document.querySelectorAll('.finding').forEach(function(el){el.classList.toggle('hidden',sev&&el.dataset.sev!==sev)})}
-document.querySelectorAll('.section-head').forEach(function(h){h.addEventListener('click',function(){var b=this.nextElementSibling;if(b&&b.classList)b.classList.toggle('hidden')})});
+document.querySelectorAll('.section-head').forEach(function(h){h.addEventListener('click',function(){if(String(window.getSelection&&window.getSelection()).trim())return;var b=this.nextElementSibling;if(b&&b.classList)b.classList.toggle('hidden')})});
 document.querySelectorAll('.tab-button').forEach(function(button){
   button.addEventListener('click',function(){
     const group=this.dataset.tabGroup;

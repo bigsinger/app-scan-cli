@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 
 from app_scan_cli.models.artifact import ScanArtifact
@@ -9,6 +8,7 @@ from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values, is_whitelisted
 
 
 SENSITIVE_CATEGORIES = {
@@ -81,9 +81,17 @@ class PlaintextScanner(BaseScanner):
                             "match": matched_value,
                         })
 
+        severity_order = {"high": 0, "medium": 1, "low": 2, "info": 3}
+        suspicious.sort(
+            key=lambda item: (
+                severity_order.get(item["severity"], 9),
+                item["type"],
+                item["source"],
+                item["content"],
+            )
+        )
         high_items = [item for item in suspicious if item["severity"] == "high"]
         strings_attachment = "attachments/strings.txt"
-        sensitive_attachment = "attachments/sensitive-findings.json"
         artifacts = [
             ScanArtifact(
                 relative_path=strings_attachment,
@@ -91,13 +99,6 @@ class PlaintextScanner(BaseScanner):
                 title="全量字符串",
                 description="DEX、资源与 Native 可打印字符串全量内容。",
                 content=self._render_string_dump(ctx, corpus, len(suspicious)),
-            ),
-            ScanArtifact(
-                relative_path=sensitive_attachment,
-                media_type="application/json",
-                title="完整可疑与高危明文信息",
-                description="HTML 默认最多显示 100 项，此附件保留全部识别结果。",
-                content=json.dumps(suspicious, ensure_ascii=False, indent=2),
             ),
         ]
 
@@ -138,8 +139,7 @@ class PlaintextScanner(BaseScanner):
             "high_risk_items": high_items,
             "has_secrets": bool(suspicious),
             "strings_attachment": strings_attachment,
-            "sensitive_attachment": sensitive_attachment,
-            "display_limit": 100,
+            "display_limit": 999999,
         }
         return ScanSection(
             section_id=self.section_id,
@@ -158,9 +158,11 @@ class PlaintextScanner(BaseScanner):
 
     @staticmethod
     def _corpus(ctx: ScanContext):
-        for value in ctx.dex_strings:
+        for value in filtered_values(ctx, ctx.dex_strings):
             yield "classes*.dex", str(value)
         for source, value in zip(ctx.resource_string_sources, ctx.resource_strings):
+            if is_whitelisted(ctx, str(value)):
+                continue
             yield source, str(value)
         for value in ctx.native_strings:
             yield "lib/*.so", str(value)

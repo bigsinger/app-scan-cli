@@ -86,6 +86,13 @@ class ManifestSecurityScanner(BaseScanner):
 
             data[key] = {"value": val, "severity": severity, "concern": severity != "low"}
 
+        data = dict(
+            sorted(
+                data.items(),
+                key=lambda item: self._severity_rank(item[1].get("severity", "info")),
+            )
+        )
+
         return ScanSection(
             section_id=self.section_id,
             section_name=self.section_name,
@@ -96,3 +103,7 @@ class ManifestSecurityScanner(BaseScanner):
             findings=findings,
             evidence=evidence,
         )
+
+    @staticmethod
+    def _severity_rank(severity: str) -> int:
+        return {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(str(severity), 9)

@@ -38,8 +38,10 @@ class DexParser:
                     strings = list(dex.get_strings()) if callable(getattr(dex, 'get_strings', None)) else []
                     methods = []
                     for c in dex.get_classes():
+                        class_name = c.get_name() if callable(getattr(c, "get_name", None)) else str(c)
                         for m in c.get_methods():
-                            methods.append(m.get_name() if callable(getattr(m, 'get_name', None)) else str(m))
+                            method_name = m.get_name() if callable(getattr(m, "get_name", None)) else str(m)
+                            methods.append(f"{class_name}->{method_name}")
 
                     dex_list.append({
                         "index": i,

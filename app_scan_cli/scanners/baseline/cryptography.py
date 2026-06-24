@@ -5,15 +5,14 @@ from math import log2
 from typing import Iterable
 import base64
 import binascii
-import json
 import re
 
-from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import filtered_values, is_whitelisted
 
 
 ALGORITHM_RULES = (
@@ -153,16 +152,20 @@ class CryptographyScanner(BaseScanner):
         for item in algorithms.values():
             family_counts[item["family"]] += 1
 
-        encoded_attachment = "attachments/cryptography-encoded-values.json"
         data = {
             "algorithm_count": len(algorithms),
-            "algorithms": list(algorithms.values()),
+            "algorithms": sorted(
+                algorithms.values(),
+                key=lambda item: (item["family"], item["name"]),
+            ),
             "family_summary": dict(sorted(family_counts.items())),
             "transformations": sorted(transformations),
             "encoded_value_count": len(encoded_items),
-            "encoded_values": encoded_items,
-            "encoded_attachment": encoded_attachment,
-            "display_limit": 100,
+            "encoded_values": sorted(
+                encoded_items,
+                key=lambda item: (item.get("type", ""), item.get("source", ""), item.get("length", 0)),
+            ),
+            "display_limit": 999999,
             "weak_configuration_count": len(findings),
             "coverage_note": "基于 DEX、资源与 Native 可打印字符串进行静态识别，不执行未知密文或应用代码。",
         }
@@ -183,15 +186,6 @@ class CryptographyScanner(BaseScanner):
             summary=summary,
             findings=findings,
             evidence=evidence,
-            artifacts=[
-                ScanArtifact(
-                    relative_path=encoded_attachment,
-                    media_type="application/json",
-                    title="完整加密编码线索",
-                    description="完整 Base64、Hex、JWT 等编码识别结果。",
-                    content=json.dumps(encoded_items, ensure_ascii=False, indent=2),
-                )
-            ],
         )
 
     def _build_findings(
@@ -280,6 +274,7 @@ class CryptographyScanner(BaseScanner):
                     "length": len(candidate),
                     "value": candidate,
                     "preview": candidate,
+                    "reference_plaintext": self._reference_plaintext(candidate, item["type"]),
                 })
                 detected.append(item)
                 if len(detected) >= 1000:
@@ -288,13 +283,15 @@ class CryptographyScanner(BaseScanner):
 
     @staticmethod
     def _corpus(ctx: ScanContext) -> Iterable[tuple[str, str]]:
-        for value in ctx.dex_strings:
+        for value in filtered_values(ctx, ctx.dex_strings):
             yield "classes*.dex", str(value)
-        for value in ctx.dex_classes:
+        for value in filtered_values(ctx, ctx.dex_classes):
             yield "DEX classes", str(value)
-        for value in ctx.dex_methods:
+        for value in filtered_values(ctx, ctx.dex_methods):
             yield "DEX methods", str(value)
         for source, value in zip(ctx.resource_string_sources, ctx.resource_strings):
+            if is_whitelisted(ctx, str(value)):
+                continue
             yield source, str(value)
         for value in ctx.native_strings:
             yield "lib/*.so", str(value)
@@ -327,3 +324,41 @@ class CryptographyScanner(BaseScanner):
     def _safe_snippet(value: str) -> str:
         compact = " ".join(value.split())
         return compact[:240]
+
+    @classmethod
+    def _reference_plaintext(cls, value: str, value_type: str) -> str:
+        decoded: bytes | None = None
+        if value_type == "Base64":
+            decoded = cls._decode_base64(value)
+        elif value_type == "Hex":
+            try:
+                decoded = binascii.unhexlify(value)
+            except (ValueError, binascii.Error):
+                decoded = None
+        elif value_type == "JWT":
+            parts = value.split(".")
+            decoded_parts = []
+            for part in parts[:2]:
+                try:
+                    padded = part + "=" * (-len(part) % 4)
+                    data = base64.urlsafe_b64decode(padded.encode("ascii"))
+                except (ValueError, binascii.Error):
+                    continue
+                text = cls._decode_text(data)
+                if text:
+                    decoded_parts.append(text)
+            return " | ".join(decoded_parts)[:500]
+
+        if decoded is None:
+            return ""
+        return cls._decode_text(decoded)[:500]
+
+    @staticmethod
+    def _decode_text(value: bytes) -> str:
+        try:
+            text = value.decode("utf-8")
+        except UnicodeDecodeError:
+            return ""
+        if not text or sum(1 for char in text if char.isprintable() or char in "\r\n\t") / max(len(text), 1) < 0.85:
+            return ""
+        return text

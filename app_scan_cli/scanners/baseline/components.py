@@ -4,6 +4,7 @@ from app_scan_cli.models.section import ScanSection
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.scanners.baseline.whitelist import is_whitelisted
 
 
 class ComponentsScanner(BaseScanner):
@@ -22,7 +23,9 @@ class ComponentsScanner(BaseScanner):
                            ("receivers", "Receiver"), ("providers", "Provider")]:
             items = comps.get(key, [])
             for item in items:
-                if item.get("exported") == "true":
+                item["whitelisted"] = is_whitelisted(ctx, item.get("name", ""))
+                item["risk_severity"] = self._component_risk(key, item)
+                if item.get("exported") == "true" and not item["whitelisted"]:
                     exposed += 1
                     finding_index += 1
                     evidence_id = f"EVID-EXPORTED-{finding_index:04d}-{ctx.scan_id[:8]}"
@@ -57,10 +60,17 @@ class ComponentsScanner(BaseScanner):
                     if intent_filters:
                         findings[-1].description += " 且包含 intent-filter。"
                         findings[-1].severity = "high"
+                        item["risk_severity"] = "high"
 
             data[key] = {
                 "count": len(items),
-                "items": items,
+                "items": sorted(
+                    items,
+                    key=lambda item: (
+                        self._severity_rank(item.get("risk_severity", "info")),
+                        item.get("name", ""),
+                    ),
+                ),
             }
 
         data["exposed_count"] = exposed
@@ -80,3 +90,17 @@ class ComponentsScanner(BaseScanner):
             findings=findings,
             evidence=evidence,
         )
+
+    @staticmethod
+    def _component_risk(component_type: str, item: dict) -> str:
+        if item.get("whitelisted"):
+            return "info"
+        if item.get("exported") != "true":
+            return "info"
+        if component_type == "providers" or item.get("intent_filters"):
+            return "high"
+        return "medium"
+
+    @staticmethod
+    def _severity_rank(severity: str) -> int:
+        return {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}.get(str(severity), 9)

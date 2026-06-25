@@ -16,6 +16,7 @@ from app_scan_cli.models.report import ScanReport
 from app_scan_cli.scanners import COMMON_SCANNERS
 from app_scan_cli.reports.artifact_writer import ArtifactWriter
 from app_scan_cli.reports.html_renderer import HTMLRenderer
+from app_scan_cli.utils.formatting import format_size_bytes
 
 
 SAMPLE_MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
@@ -199,8 +200,9 @@ def test_orchestrator_aggregates_findings_iocs_and_renders_html(tmp_path: Path):
     html_path = HTMLRenderer().render(report.to_dict(), report_dir)
     html = html_path.read_text(encoding="utf-8")
 
-    assert report.schema_version == "5.3.0"
+    assert report.schema_version == "5.4.0"
     assert "cryptography" in report.sections
+    assert "repackaging" in report.sections
     assert any(item["category"] == "cryptography" for item in report.findings)
     assert report.evidence_index
     assert report.iocs
@@ -209,6 +211,7 @@ def test_orchestrator_aggregates_findings_iocs_and_renders_html(tmp_path: Path):
     assert 'data-tab-group="network"' in html
     assert not (report_dir / "attachments" / "network-assets.json").exists()
     assert (report_dir / "attachments" / "strings.txt").exists()
+    assert "命中内容" not in html
 
 
 def test_package_whitelist_filters_dex_package_content(tmp_path: Path):
@@ -315,3 +318,80 @@ def test_report_render_can_copy_relative_attachments(tmp_path: Path):
 
     assert copied == [output_dir / "attachments" / "details.txt"]
     assert copied[0].read_text(encoding="utf-8") == "original-value"
+
+
+def test_binary_artifact_and_size_formatting(tmp_path: Path):
+    artifact = ScanArtifact(
+        relative_path="assets/app-icon.png",
+        content=b"\x89PNG\r\n\x1a\n",
+        media_type="image/png",
+    )
+    report = ScanReport(
+        attachments=[artifact.to_metadata()],
+        artifact_payloads=[artifact],
+    )
+
+    ArtifactWriter().write(report, tmp_path)
+
+    assert (tmp_path / "assets" / "app-icon.png").read_bytes() == b"\x89PNG\r\n\x1a\n"
+    assert artifact.to_metadata()["size_bytes"] == 8
+    assert format_size_bytes(999) == "999 B"
+    assert format_size_bytes(1536) == "1.5 KB"
+    assert format_size_bytes(2 * 1024 * 1024) == "2 MB"
+
+
+def test_html_component_subnav_uses_section_anchors(tmp_path: Path):
+    report = ScanReport()
+    report.meta = {"tool_version": "test", "scan_id": "s1", "scan_time": "now"}
+    report.target = {"file_name": "sample.apk", "file_size": 512, "file_hash": {"sha256": ""}}
+    report.summary = {"completed": 2, "errors": 0, "total_sections": 2}
+    report.sections = {
+        "basic_identity": {"data": {"package_name": "com.example", "version_name": "1", "version_code": "1"}},
+        "components": {
+            "data": {
+                "activities": {"count": 1, "items": [{"name": ".MainActivity", "exported": "true", "risk_severity": "medium"}]},
+                "services": {"count": 0, "items": []},
+                "receivers": {"count": 0, "items": []},
+                "providers": {"count": 0, "items": []},
+            },
+            "summary": "1 个导出组件",
+            "items_count": 1,
+        },
+    }
+
+    html = HTMLRenderer().render(report.to_dict(), tmp_path).read_text(encoding="utf-8")
+
+    assert 'href="#components-activities"' in html
+    assert 'id="components-activities"' in html
+
+
+def test_signature_killer_detected_as_sdk_and_repackaging(tmp_path: Path):
+    context = build_context(tmp_path)
+    context.files.extend([
+        {"name": "lib/arm64-v8a/libSignatureKiller.so", "ext": ".so", "size": 2048},
+        {"name": "assets/origin.apk", "ext": ".apk", "size": 8192},
+    ])
+    context.native_libs.append({"name": "libSignatureKiller.so", "abi": "arm64-v8a"})
+    context.dex_classes.extend([
+        "Lcc/binmt/signature/PmsHookApplication;",
+    ])
+    context.dex_strings.extend([
+        "https://github.com/L-JINBIN/ApkSignatureKillerEx",
+        "android.content.pm.PackageManager getPackageInfo PackageInfo.signatures",
+    ])
+
+    sdk = next(
+        scanner_class().scan(context)
+        for scanner_class in COMMON_SCANNERS
+        if scanner_class.section_id == "third_party_sdk"
+    )
+    repackaging = next(
+        scanner_class().scan(context)
+        for scanner_class in COMMON_SCANNERS
+        if scanner_class.section_id == "repackaging"
+    )
+
+    assert any("ApkSignatureKillerEx" in item["label"] for item in sdk.data["items"])
+    assert repackaging.data["risk_level"] == "critical"
+    assert any(item["rule_id"] == "repackaging.signature_killer_so" for item in repackaging.data["indicators"])
+    assert repackaging.findings

@@ -15,7 +15,10 @@ class ArtifactWriter:
         for artifact in report.artifact_payloads:
             destination = self._safe_path(output_dir, artifact.relative_path)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(artifact.content, encoding="utf-8", errors="replace")
+            if isinstance(artifact.content, bytes):
+                destination.write_bytes(artifact.content)
+            else:
+                destination.write_text(artifact.content, encoding="utf-8", errors="replace")
             written.append(destination)
         return written
 

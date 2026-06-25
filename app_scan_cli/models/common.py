@@ -31,6 +31,7 @@ class ScanContext:
     resources: list[dict[str, Any]] = field(default_factory=list)
     signature: dict[str, Any] = field(default_factory=dict)
     target: dict[str, Any] = field(default_factory=dict)
+    app_icon: dict[str, Any] = field(default_factory=dict)
 
     # Scan plan
     app_types: list[str] = field(default_factory=list)

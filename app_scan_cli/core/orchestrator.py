@@ -53,6 +53,7 @@ class ScanOrchestrator:
         ws_dir = self.workspace.create_workspace()
         manifest_data = {}
         manifest_xml = None
+        app_icon: dict[str, Any] = {}
         
         try:
             ag_apk = AndroguardAPK(str(target_path))
@@ -82,6 +83,17 @@ class ScanOrchestrator:
                             manifest_data["basic"]["app_name"] = resolved
                     except Exception:
                         pass
+                try:
+                    rp = ResourceParser()
+                    app_icon = rp.resolve_app_icon(manifest_data["basic"], target_path, files)
+                    if app_icon:
+                        manifest_data["basic"]["app_icon_resolved"] = {
+                            "source_path": app_icon.get("source_path", ""),
+                            "relative_path": app_icon.get("relative_path", ""),
+                            "media_type": app_icon.get("media_type", ""),
+                        }
+                except Exception:
+                    app_icon = {}
         except Exception as e:
             manifest_data = {"error": str(e)}
 
@@ -126,6 +138,7 @@ class ScanOrchestrator:
             native_libs=so_libs,
             native_strings=so_parser.strings,
             signature=sig_result,
+            app_icon=app_icon,
         )
 
         # Build report

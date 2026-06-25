@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app_scan_cli.models.artifact import ScanArtifact
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
@@ -26,6 +27,9 @@ class BasicInfoScanner(BaseScanner):
             "version_name": manifest.get("version_name", ""),
             "version_code": manifest.get("version_code", ""),
             "app_name": manifest.get("app_name", ""),
+            "app_icon": "",
+            "app_icon_source": "",
+            "app_icon_media_type": "",
             "min_sdk": sdk.get("min_sdk", ""),
             "target_sdk": sdk.get("target_sdk", ""),
             "compile_sdk": sdk.get("compile_sdk", ""),
@@ -37,6 +41,20 @@ class BasicInfoScanner(BaseScanner):
             "so_count": len(ctx.native_libs),
             "file_size": ctx.target.get("file_size", 0) if hasattr(ctx, "target") else 0,
         }
+        artifacts = []
+        if ctx.app_icon and ctx.app_icon.get("content"):
+            data["app_icon"] = ctx.app_icon.get("relative_path", "")
+            data["app_icon_source"] = ctx.app_icon.get("source_path", "")
+            data["app_icon_media_type"] = ctx.app_icon.get("media_type", "")
+            artifacts.append(
+                ScanArtifact(
+                    relative_path=data["app_icon"],
+                    media_type=data["app_icon_media_type"] or "application/octet-stream",
+                    title="App 图标",
+                    description=f"从 {data['app_icon_source']} 提取的应用图标。",
+                    content=ctx.app_icon["content"],
+                )
+            )
 
         summary_parts = []
         if data["package_name"]:
@@ -53,4 +71,5 @@ class BasicInfoScanner(BaseScanner):
             data=data,
             items_count=len([k for k, v in data.items() if v]),
             summary=" · ".join(summary_parts),
+            artifacts=artifacts,
         )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 from app_scan_cli.models.common import ScanContext
+from app_scan_cli.models.evidence import Evidence
+from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.models.finding import Finding
 from app_scan_cli.scanners.base import BaseScanner
@@ -40,6 +42,7 @@ class PackerScanner(BaseScanner):
             "covered_packer_count": len(covered_packers),
         }
 
+        findings, evidence = self._build_findings(ctx, result)
         concern_count = len(packers) + int(anti_debug) + int(anti_hook)
 
         return ScanSection(
@@ -49,7 +52,116 @@ class PackerScanner(BaseScanner):
             data=data,
             items_count=max(len(packers), 1),
             summary=f"{'检测到加固: ' + ', '.join(packers) if packers else '未检测到已知加固'} | {concern_count} 个关注项",
+            findings=findings,
+            evidence=evidence,
         )
+
+    def _build_findings(self, ctx: ScanContext, result: dict):
+        findings = []
+        evidence = []
+
+        for index, (packer_name, detail) in enumerate(result.get("packers", {}).items(), start=1):
+            evidence_id = f"evidence.packer.{ctx.scan_id}.{index}"
+            source = str(detail.get("source", ""))
+            pattern = str(detail.get("pattern", ""))
+            evidence.append(
+                Evidence(
+                    evidence_id=evidence_id,
+                    type="file_entry" if source.startswith("file:") else "so_symbol" if source.startswith("so:") else "manifest_node",
+                    source_file=source,
+                    extractor="packer-rules",
+                    snippet=f"{packer_name}: {source}",
+                    matched_pattern=pattern,
+                    confidence=0.9,
+                    context="加固/保护壳特征",
+                )
+            )
+            findings.append(
+                Finding(
+                    finding_id=f"packer.detected.{ctx.scan_id}.{index}",
+                    title=f"检测到加固/保护壳：{packer_name}",
+                    description=f"样本命中 {packer_name} 加固或保护壳特征，静态 DEX/资源可见性可能受影响。",
+                    severity="high",
+                    confidence=0.9,
+                    category="anti_analysis",
+                    rule_id="packer.known_shell",
+                    rule_version="2026.06.25",
+                    source="static",
+                    location=FindingLocation(path=source),
+                    evidence=[evidence_id],
+                    recommendation="结合脱壳、动态行为和签名来源复核；静态扫描结果应按降级结果理解。",
+                    tags=["packer", "anti-analysis"],
+                    raw_data={"packer": packer_name, "detail": detail},
+                )
+            )
+
+        if result.get("has_anti_debug"):
+            evidence_id = f"evidence.packer.{ctx.scan_id}.anti_debug"
+            indicators = sorted(set(result.get("anti_debug_indicators", [])))
+            evidence.append(
+                Evidence(
+                    evidence_id=evidence_id,
+                    type="dex_string",
+                    source_file="classes*.dex",
+                    extractor="packer-rules",
+                    snippet=", ".join(indicators),
+                    matched_pattern="anti_debug",
+                    confidence=0.82,
+                    context="反调试字符串线索",
+                )
+            )
+            findings.append(
+                Finding(
+                    finding_id=f"packer.anti_debug.{ctx.scan_id}",
+                    title="检测到反调试线索",
+                    description="样本字符串中出现反调试或进程自检相关特征。",
+                    severity="medium",
+                    confidence=0.82,
+                    category="anti_analysis",
+                    rule_id="packer.anti_debug",
+                    rule_version="2026.06.25",
+                    source="dex",
+                    location=FindingLocation(path="classes*.dex"),
+                    evidence=[evidence_id],
+                    recommendation="动态分析时使用隔离设备并准备反调试绕过或日志回退方案。",
+                    tags=["anti-debug"],
+                )
+            )
+
+        if result.get("has_anti_hook"):
+            evidence_id = f"evidence.packer.{ctx.scan_id}.anti_hook"
+            indicators = sorted(set(result.get("anti_hook_indicators", [])))
+            evidence.append(
+                Evidence(
+                    evidence_id=evidence_id,
+                    type="dex_string",
+                    source_file="classes*.dex",
+                    extractor="packer-rules",
+                    snippet=", ".join(indicators),
+                    matched_pattern="anti_hook",
+                    confidence=0.82,
+                    context="反 Hook/Frida/Xposed 字符串线索",
+                )
+            )
+            findings.append(
+                Finding(
+                    finding_id=f"packer.anti_hook.{ctx.scan_id}",
+                    title="检测到反 Hook / 反注入线索",
+                    description="样本字符串中出现 Frida、Xposed、Substrate 等 Hook 对抗特征。",
+                    severity="medium",
+                    confidence=0.82,
+                    category="anti_analysis",
+                    rule_id="packer.anti_hook",
+                    rule_version="2026.06.25",
+                    source="dex",
+                    location=FindingLocation(path="classes*.dex"),
+                    evidence=[evidence_id],
+                    recommendation="动态分析时记录加载链路和 native 检测点，避免仅依赖 Hook 注入。",
+                    tags=["anti-hook", "anti-analysis"],
+                )
+            )
+
+        return findings, evidence
 
     def _detect_obfuscation(self, ctx) -> str:
         """Classify obfuscation level based on class naming."""

@@ -17,7 +17,7 @@ def setup_logger(name: str = "app-scan-cli", level: int = logging.INFO) -> loggi
     return logger
 
 
-def configure_androguard_logging(level: str = "ERROR"):
+def configure_androguard_logging(level: str = "CRITICAL"):
     """Keep androguard/loguru output from overwhelming normal CLI results."""
     global _androguard_logging_configured
     if _androguard_logging_configured:

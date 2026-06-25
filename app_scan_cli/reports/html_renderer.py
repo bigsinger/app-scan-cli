@@ -3,6 +3,8 @@ from html import escape
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from app_scan_cli.utils.formatting import format_size_bytes
+
 
 class HTMLRenderer:
     """Render ScanReport to HTML with relative links to report attachments."""
@@ -16,6 +18,7 @@ class HTMLRenderer:
             loader=FileSystemLoader(str(self.template_dir)),
             autoescape=select_autoescape(["html", "xml"]),
         )
+        self.env.filters["format_size"] = format_size_bytes
 
     def render(self, report: dict, output_path: str | Path) -> Path:
         """Render report dict to HTML using report.html.j2 template."""

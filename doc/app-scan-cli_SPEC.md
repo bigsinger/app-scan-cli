@@ -1,6 +1,6 @@
-# app-scan-cli SPEC v5.3：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
+# app-scan-cli SPEC v5.4：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
 
-> **版本**：v5.3.0
+> **版本**：v5.4.0
 > **项目名称**：`app-scan-cli`  
 > **定位**：面向 APK / AAB / APKS / XAPK / APKM 的本地优先安卓 App 侦察画像、风险线索归因、专题 Profile 分析 CLI  
 > **核心原则**：**通用基线必扫，Profile 只做追加、加权、编排、解释，不替代通用检测**  
@@ -14,7 +14,7 @@
 
 ## 0. 文档目标
 
-本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.3 在 V5.2 的报告可复核性基础上，新增包名白名单机制，并继续优化 HTML 报告的全量展示、风险排序、文件树交互、主题切换和工具状态展示。
+本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.4 在 V5.3 的白名单与全量报告基础上，新增 App 图标提取展示、统一文件大小格式、二次打包/签名绕过检测维度，并补充 SignatureKiller 与常见 SDK/Hook 规则。
 
 1. 报告目录必须支持二级、三级层级，便于查看完整扫描结构。
 2. 通用基线扫描必须足够丰富，不得因选择 Profile 而丢失基础维度。
@@ -23,7 +23,18 @@
 5. 外挂分析、游戏安全、隐私合规、金融、电商、社交、直播、Hybrid、SDK 供应链等常见 Profile 必须有明确侧重点。
 6. 每个风险或线索必须输出统一 `Finding`，并提供证据链 `Evidence`、置信度、规则 ID、来源位置、建议。
 
-### 0.1 V5.3 变更摘要
+### 0.1 V5.4 变更摘要
+
+- 基本信息与报告头部新增 App 图标展示；图标从 Manifest / resources / res/mipmap / res/drawable 静态提取，并作为 `assets/app-icon.*` 相对路径附件交付。
+- 所有文件大小展示统一格式：不足 KB 使用 B，不足 MB 使用 KB，不足 GB 使用 MB，超过或等于 GB 使用 GB。
+- 新增 `repackaging` 二次打包 / 签名绕过检测维度，覆盖 `libSignatureKiller.so`、ApkSignatureKillerEx URL、`PmsHookApplication`、`cc.binmt.signature`、内嵌原始 APK、PackageManager 签名查询 Hook 组合等线索。
+- 三方 SDK 识别新增内置规则集，数据库规则继续生效；内置规则补充 ApkSignatureKillerEx、Cydia Substrate、Dobby、Frida Gadget、Xposed、SandHook、VirtualApp、主流广告/推送/统计/支付/地图/跨端框架 SDK。
+- 明文字符串报告移除重复的“命中内容”列，仅保留“原始内容”。
+- 四大组件 Activity / Service / Receiver / Provider 增加可点击子章节锚点，左侧目录可直接跳转。
+- 文件清单对超高文件数量样本输出异常结构 Finding，用于识别拖慢静态分析或隐藏载荷的反侦察线索。
+- 新增 `doc/维护文档.md`，说明版本发布、规则维护、SDK 规则录入入口候选方案、扫描验证和恶意样本处理边界。
+
+### 0.2 V5.3 变更摘要
 
 - 新增包名白名单机制：内置 Android 官方库与主流三方 SDK 前缀，支持 `*` 通配符、配置文件和 CLI 追加规则；命中白名单的 DEX 类/方法跳过风险、敏感、网络和代码能力检测。
 - `init` 会生成 `data/config/package-whitelist.txt`，用户可以按行追加包名规则；扫描报告展示白名单规则数量和跳过统计。
@@ -172,14 +183,14 @@ reports/<scan_id>/
 │   ├── FIND-*.json              # 每个 finding 的结构化证据
 │   └── snippets/                # 证据片段、Manifest 节点、字符串上下文
 └── assets/
-    └── app_icon.png             # 应用图标，如能提取
+    └── app-icon.png             # 应用图标，如能提取；后缀按原始格式保留
 ```
 
 ### 3.3 JSON 顶层结构
 
 ```json
 {
-  "schema_version": "5.3.0",
+  "schema_version": "5.4.0",
   "meta": {},
   "target": {},
   "scan_plan": {},
@@ -519,7 +530,7 @@ class ScanContext:
 
 ## 7. 通用基线扫描体系
 
-通用基线是所有 Profile 的公共基础，必须默认执行。V5.3 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、网络、加解密、敏感信息、WebView、保护、App 类型和代码安全能力等维度，并加强报告可复核性与白名单降噪能力。
+通用基线是所有 Profile 的公共基础，必须默认执行。V5.4 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、加固、二次打包、网络、加解密、敏感信息、WebView、保护、App 类型和代码安全能力等维度，并加强报告可复核性、白名单降噪能力和对被二次打包样本的静态识别。
 
 ### 7.1 基础身份画像 `basic_identity`
 
@@ -536,7 +547,8 @@ class ScanContext:
 | compile_sdk | 编译 SDK，如可获得 | APK metadata / aapt2 |
 | application_class | Application 类 | Manifest |
 | launch_activity | 启动 Activity | Manifest intent-filter |
-| app_icon | 图标路径与导出图标 | Manifest / res |
+| app_icon | 报告内图标相对路径，例如 `assets/app-icon.png` | Manifest / res |
+| app_icon_source | APK 内原始图标路径，例如 `res/mipmap-xxhdpi/ic_launcher.png` | Manifest / res |
 | install_location | 安装位置 | Manifest |
 | split_config | split APK 配置 | APKS/AAB |
 
@@ -858,9 +870,40 @@ class ScanContext:
 | privacy_related | 是否隐私相关 |
 | profile_relevance | 与当前 Profile 的相关性 |
 
-### 7.10 网络画像 `network_profile`
+#### 7.9.3 内置 SDK 规则维护要求
 
-#### 7.10.1 静态网络资产
+- 内置规则只覆盖高频、稳定、低误报特征；优先使用完整包名前缀、明确 SO 文件名、明确类名或明确字符串。
+- 数据库规则与内置规则合并执行；数据库规则用于项目本地扩展，不能依赖白名单关闭 SDK 识别。
+- SignatureKiller、Hook 框架、广告/推送/统计/支付/地图/跨端框架等类别必须保留清晰 category，报告按 SDK 名称、类别、匹配类型和证据展示。
+
+### 7.10 二次打包 / 签名绕过检测 `repackaging`
+
+#### 7.10.1 检测目标
+
+该维度用于识别“被重新签名、注入壳代码、携带签名绕过逻辑、内嵌原始 APK 或签名 Hook 框架”的静态线索。它不是恶意定性结论，但应在报告中单独展示，避免被普通 SDK 或加固检测吞掉。
+
+#### 7.10.2 重点特征
+
+- `libSignatureKiller.so`、`SignatureKiller`、`ApkSignatureKillerEx`。
+- `https://github.com/L-JINBIN/ApkSignatureKillerEx`、`https://github.com/L-JINBIN/ApkSignatureKiller`。
+- `PmsHookApplication`、`cc.binmt.signature` 等 MT 去签 / PackageManager Hook 相关包名和类名。
+- `origin.apk`、`original.apk` 或 `assets/` 下内嵌 APK。
+- `PackageManager.getPackageInfo` 与 `signatures` / `signingInfo` / `GET_SIGNATURES` / `GET_SIGNING_CERTIFICATES` 的组合。
+- Application 类被替换为 `StubApp`、`ProxyApplication`、`ShellApplication`、`PmsHookApplication` 等包装入口时，应作为可疑线索。
+
+#### 7.10.3 输出字段
+
+| 字段 | 说明 |
+|---|---|
+| risk_level | critical / high / medium / low / info |
+| score | 0-100 静态风险分 |
+| indicator_count | 命中特征数量 |
+| indicators | 全部命中特征，按风险从高到低排序 |
+| summary | 按严重等级汇总 |
+
+### 7.11 网络画像 `network_profile`
+
+#### 7.11.1 静态网络资产
 
 检测：
 
@@ -876,7 +919,7 @@ class ScanContext:
 - HTTP 明文 URL。
 - 证书 Pinning 线索。
 
-#### 7.10.2 network security config
+#### 7.11.2 network security config
 
 解析：
 
@@ -887,7 +930,7 @@ class ScanContext:
 - pin-set。
 - certificateTransparency。
 
-### 7.11 加解密算法画像 `cryptography`
+### 7.12 加解密算法画像 `cryptography`
 
 输入语料：
 
@@ -918,9 +961,9 @@ class ScanContext:
 - 不暴力破解未知密钥，不将识别到的密文或密钥上传外部服务。
 - 单一字符串命中不等于已证实漏洞，报告必须提供置信度和人工复核说明。
 
-### 7.12 敏感信息画像 `secrets_plaintext`
+### 7.13 敏感信息画像 `secrets_plaintext`
 
-#### 7.12.1 检测类型
+#### 7.13.1 检测类型
 
 - API Key。
 - AK/SK。
@@ -935,15 +978,15 @@ class ScanContext:
 - 调试开关。
 - 测试账号。
 
-#### 7.12.2 原始值与附件策略
+#### 7.13.2 原始值与附件策略
 
 - 扫描结果、Finding、Evidence、JSON、HTML 和附件必须保留原始值，不允许掩码、替换或脱敏。
-- HTML 的“全部可疑”和“高危泄露”页签必须展示全部检测项，并按风险从高到低排序。
+- HTML 的“全部可疑”和“高危泄露”页签必须展示全部检测项，并按风险从高到低排序；“命中内容”与“原始内容”没有额外语义时不得重复展示。
 - 不再使用 `attachments/sensitive-findings.json` 承载可疑项；可疑项直接写入 JSON 和 HTML。
 - `attachments/strings.txt` 保存 DEX、资源和 Native 的全量字符串，并由 HTML 使用相对路径链接。
 - 除全量字符串等体量极大的原始集合外，各章节检测结果项应直接展示在 HTML 中，不再要求用户跳转附件查看。
 
-### 7.13 WebView 与 Hybrid 画像 `webview_hybrid`
+### 7.14 WebView 与 Hybrid 画像 `webview_hybrid`
 
 检测：
 
@@ -957,7 +1000,7 @@ class ScanContext:
 - JSBridge 方法名。
 - Cordova / Capacitor / H5 容器。
 
-### 7.14 加固、混淆与反分析画像 `protection_anti_analysis`
+### 7.15 加固、混淆与反分析画像 `protection_anti_analysis`
 
 检测：
 
@@ -974,7 +1017,7 @@ class ScanContext:
 - Frida 检测。
 - Xposed 检测。
 
-### 7.15 App 类型识别 `app_type_detection`
+### 7.16 App 类型识别 `app_type_detection`
 
 支持多类型叠加：
 
@@ -994,7 +1037,7 @@ class ScanContext:
 | 快应用 | quickapp | hapjs / 快应用容器 |
 | 疑似外挂 | cheat_tool | Hook/注入/脚本/悬浮窗/加速器特征 |
 
-### 7.16 代码安全能力与风险线索 `code_security`
+### 7.17 代码安全能力与风险线索 `code_security`
 
 通用规则至少覆盖：
 
@@ -1017,7 +1060,7 @@ class ScanContext:
 ```yaml
 profile_id: cheat-analysis
 name: 外挂 / 修改器 / 破解包分析
-version: 5.3.0
+version: 5.4.0
 description: 面向游戏外挂、破解包、辅助工具、脚本自动化样本的专题分析 Profile。
 base_required: true
 app_type_hints:
@@ -1562,7 +1605,7 @@ CREATE TABLE scan_findings (
 ```text
 报告 Header
   - 工具版本、报告类型、Profile 标签
-  - 包名、应用名、版本、文件大小、哈希、扫描时间、耗时
+  - App 图标、包名、应用名、版本、文件大小、哈希、扫描时间、耗时
 
 摘要条 Summary Bar
   - 扫描维度数
@@ -1592,12 +1635,13 @@ CREATE TABLE scan_findings (
     2.6 文件清单
     2.7 三方 SDK
     2.8 加固检测
-    2.9 域名与 IP
-    2.10 加解密算法
-    2.11 明文字符串
-    2.12 WebView
-    2.13 App 类型识别
-    2.14 代码安全能力
+    2.9 二次打包 / 签名绕过检测
+    2.10 域名与 IP
+    2.11 加解密算法
+    2.12 明文字符串
+    2.13 WebView
+    2.14 App 类型识别
+    2.15 代码安全能力
   3. Profile 专题分析
     3.1 外挂分析
     3.2 游戏安全
@@ -1615,6 +1659,7 @@ P0：
 
 - 章节折叠。
 - 多级目录。
+- 文件大小展示统一使用 B / KB / MB / GB 规则：不足 KB 用 B，不足 MB 用 KB，不足 GB 用 MB。
 - 搜索框。
 - 严重等级标签。
 - Finding 证据展开。
@@ -1759,7 +1804,7 @@ tests/fixtures/
 - 可以扫描普通 APK 并生成 JSON + HTML。
 - HTML 有二级、三级目录。
 - 任意 Profile 下通用基线不丢失。
-- 基本信息、签名、权限、组件、SDK、域名、加解密、敏感信息、代码安全能力、加固、App 类型均有输出。
+- 基本信息、App 图标、签名、权限、组件、SDK、加固、二次打包、域名、加解密、敏感信息、代码安全能力、App 类型均有输出。
 - `init` 能创建 `tools/` 并下载工具；普通 `sync` 不访问工具更新，显式参数才检查新版本。
 - 加解密扫描能识别 AES/RSA/摘要/密钥设施、编码线索和弱算法配置。
 - `cheat-analysis` 能输出外挂类型、Hook/注入/脚本/悬浮窗/自动点击/躲避手段线索。
@@ -1783,11 +1828,11 @@ tests/fixtures/
 
 1. CLI 框架与项目骨架。
 2. APK 解析、Manifest、DEX 字符串、文件树。
-3. 基本信息、签名、权限、组件、SDK、域名、加解密、敏感信息、代码安全能力、加固、App 类型。
+3. 基本信息、App 图标、签名、权限、组件、SDK、加固、二次打包、域名、加解密、敏感信息、代码安全能力、App 类型。
 4. Finding/Evidence 模型。
 5. Profile 机制基础版。
 6. `app-recon`、`cheat-analysis`、`privacy-compliance` 三个 Profile。
-7. JSON + HTML V5.3 报告；检测结果项在 HTML 中直接展示，只有全量字符串等大体量原始集合使用相对路径附件。
+7. JSON + HTML V5.4 报告；检测结果项在 HTML 中直接展示，只有全量字符串等大体量原始集合使用相对路径附件。
 8. 测试样本与验收。
 
 ### 18.2 P1
@@ -1828,9 +1873,9 @@ tests/fixtures/
 
 ---
 
-## 20. V5.3 设计结论
+## 20. V5.4 设计结论
 
-V5.3 的核心是：
+V5.4 的核心是：
 
 ```text
 完整通用基线能力
@@ -1846,6 +1891,12 @@ V5.3 的核心是：
 原始值展示与 HTML 全量检测项
   +
 包名白名单降噪
+  +
+App 图标与统一文件大小展示
+  +
+二次打包 / 签名绕过维度
+  +
+SignatureKiller 与主流 SDK/Hook 内置规则
   +
 报告明暗主题与可复制标题
   +

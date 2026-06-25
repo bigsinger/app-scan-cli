@@ -3,20 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>app-scan-cli V5.4 报告原型 — 图标 + 二次打包 + 全量报告展示</title>
+<title>app-scan-cli V5.5 报告原型 — 图标签名增强 + SDK 聚合 + 反侦察与涉诈洞察</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark;--bg:#0f172a;--panel:#172033;--panel2:#1f2a3d;--panel3:#111827;--border:#334155;--text:#e5edf7;--heading:#f8fafc;--muted:#9fb0c8;--accent:#14b8a6;--danger:#fb7185;--high:#fb923c;--med:#facc15;--low:#4ade80;--info:#60a5fa;--link:#67e8f9}
 body[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#eef3f8;--panel3:#f8fafc;--border:#d8e0ea;--text:#223044;--heading:#0f172a;--muted:#66758a;--accent:#0f766e;--danger:#be123c;--high:#c2410c;--med:#a16207;--low:#15803d;--info:#1d4ed8;--link:#0369a1}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
-a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-height:100vh}.sidebar{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--border);background:var(--panel3);padding:18px}.brand{font-size:18px;font-weight:900;color:var(--heading)}.subtitle{font-size:12px;color:var(--muted);margin:4px 0 16px}.nav-title{margin:16px 0 6px;color:var(--heading);font-size:12px;font-weight:800}.nav a{display:block;text-decoration:none;color:var(--muted);padding:4px 8px;border-radius:6px;font-size:13px}.nav a:hover{background:var(--panel2);color:var(--accent)}.main{min-width:0}.header{padding:28px 34px;background:linear-gradient(135deg,var(--panel3),var(--panel2));border-bottom:1px solid var(--border)}.headrow{display:flex;gap:16px;align-items:center}.appicon{width:72px;height:72px;border-radius:16px;border:1px solid var(--border);background:var(--panel);display:flex;align-items:center;justify-content:center;font-size:34px;flex:0 0 auto}h1{font-size:24px;color:var(--heading);margin-bottom:10px}.meta,.chips{display:flex;gap:8px 16px;flex-wrap:wrap}.meta{color:var(--muted);font-size:13px}.pill,.chip,.sev{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:12px;border:1px solid var(--border)}.chip{background:var(--panel3);color:var(--text)}.pill{background:rgba(20,184,166,.12);color:var(--accent);border-color:rgba(20,184,166,.35)}.sev{font-weight:800}.critical{color:var(--danger);background:rgba(251,113,133,.12)}.high{color:var(--high);background:rgba(251,146,60,.12)}.medium{color:var(--med);background:rgba(250,204,21,.12)}.low{color:var(--low);background:rgba(74,222,128,.12)}.info{color:var(--info);background:rgba(96,165,250,.12)}.summary{display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel2);border-bottom:1px solid var(--border)}.sum{padding:14px;text-align:center;border-right:1px solid var(--border)}.sum .n{font-size:24px;font-weight:900;color:var(--heading)}.sum .l{font-size:12px;color:var(--muted)}.content{padding:22px 30px 60px}.toolbar{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:color-mix(in srgb,var(--bg),transparent 8%);backdrop-filter:blur(8px);padding:10px 0}.toolbar input{flex:1;min-width:240px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px}.btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 10px;cursor:pointer}.section{background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;overflow:hidden}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);user-select:text}.section h2{font-size:16px;color:var(--heading)}.section-body{padding:16px}.grid{display:grid;gap:10px}.four{grid-template-columns:repeat(4,1fr)}.three{grid-template-columns:repeat(3,1fr)}.mini{background:var(--panel3);border:1px solid var(--border);border-radius:9px;padding:12px}.mini .n{font-size:20px;font-weight:900;color:var(--heading)}.mini .l{font-size:12px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:8px 9px}th{font-size:12px;color:var(--muted)}.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:12px;word-break:break-all}.note{margin-top:10px;background:var(--panel3);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--muted);font-size:13px}.file-tree{font-family:Consolas,monospace;font-size:12px;line-height:1.9}.indent{padding-left:22px}.dir{color:var(--info)}.file{color:var(--muted)}.hidden{display:none!important}@media(max-width:1000px){.layout{display:block}.sidebar{display:none}.summary,.four,.three{grid-template-columns:1fr 1fr}.content{padding:16px}}
+a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-height:100vh}.theme-toggle-fixed{position:fixed;top:14px;right:18px;z-index:50}.sidebar{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--border);background:var(--panel3);padding:18px}.brand{font-size:18px;font-weight:900;color:var(--heading)}.subtitle{font-size:12px;color:var(--muted);margin:4px 0 16px}.nav-title{margin:16px 0 6px;color:var(--heading);font-size:12px;font-weight:800}.nav a{display:block;text-decoration:none;color:var(--muted);padding:4px 8px;border-radius:6px;font-size:13px}.nav a:hover{background:var(--panel2);color:var(--accent)}.main{min-width:0}.header{padding:28px 34px;background:linear-gradient(135deg,var(--panel3),var(--panel2));border-bottom:1px solid var(--border)}.headrow{display:flex;gap:16px;align-items:center}.appicon{width:72px;height:72px;border-radius:16px;border:1px solid var(--border);background:var(--panel);display:flex;align-items:center;justify-content:center;font-size:34px;flex:0 0 auto}h1{font-size:24px;color:var(--heading);margin-bottom:10px}.meta,.chips{display:flex;gap:8px 16px;flex-wrap:wrap}.meta{color:var(--muted);font-size:13px}.pill,.chip,.sev{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:12px;border:1px solid var(--border)}.chip{background:var(--panel3);color:var(--text)}.pill{background:rgba(20,184,166,.12);color:var(--accent);border-color:rgba(20,184,166,.35)}.sev{font-weight:800}.critical{color:var(--danger);background:rgba(251,113,133,.12)}.high{color:var(--high);background:rgba(251,146,60,.12)}.medium{color:var(--med);background:rgba(250,204,21,.12)}.low{color:var(--low);background:rgba(74,222,128,.12)}.info{color:var(--info);background:rgba(96,165,250,.12)}.summary{display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel2);border-bottom:1px solid var(--border)}.sum{padding:14px;text-align:center;border-right:1px solid var(--border)}.sum .n{font-size:24px;font-weight:900;color:var(--heading)}.sum .l{font-size:12px;color:var(--muted)}.content{padding:22px 30px 60px}.toolbar{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:color-mix(in srgb,var(--bg),transparent 8%);backdrop-filter:blur(8px);padding:10px 0}.toolbar input{flex:1;min-width:240px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px}.btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 10px;cursor:pointer}.section{background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;overflow:hidden}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);user-select:text}.section h2{font-size:16px;color:var(--heading)}.section-body{padding:16px}.grid{display:grid;gap:10px}.four{grid-template-columns:repeat(4,1fr)}.three{grid-template-columns:repeat(3,1fr)}.mini{background:var(--panel3);border:1px solid var(--border);border-radius:9px;padding:12px}.mini .n{font-size:20px;font-weight:900;color:var(--heading)}.mini .l{font-size:12px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:8px 9px}th{font-size:12px;color:var(--muted)}.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:12px;word-break:break-all}.note{margin-top:10px;background:var(--panel3);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--muted);font-size:13px}.file-tree{font-family:Consolas,monospace;font-size:12px;line-height:1.9}.indent{padding-left:22px}.dir{color:var(--info)}.file{color:var(--muted)}.hidden{display:none!important}@media(max-width:1000px){.layout{display:block}.sidebar{display:none}.summary,.four,.three{grid-template-columns:1fr 1fr}.content{padding:16px}}
 </style>
 </head>
 <body data-theme="dark">
+<button class="btn theme-toggle-fixed" onclick="toggleTheme()">切换亮色</button>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand">🔍 app-scan-cli V5.4</div>
-    <div class="subtitle">图标展示 · 二次打包检测 · HTML 全量展示</div>
+    <div class="brand">🔍 app-scan-cli V5.5</div>
+    <div class="subtitle">图标签名增强 · SDK 聚合 · 反侦察与涉诈洞察</div>
     <nav class="nav">
       <div class="nav-title">扫描总览</div>
       <a href="#overview">报告头部</a>
@@ -24,17 +25,20 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
       <div class="nav-title">通用基线</div>
       <a href="#permissions">权限信息</a>
       <a href="#files">文件清单</a>
+      <a href="#sdk">三方 SDK 聚合</a>
+      <a href="#anti">异常结构洞察</a>
       <a href="#repackaging">二次打包检测</a>
       <a href="#network">域名与 IP</a>
       <a href="#crypto">加解密算法</a>
       <a href="#plaintext">明文字符串</a>
+      <a href="#fraud">涉诈/灰产洞察</a>
       <a href="#findings">Findings / IOC</a>
     </nav>
   </aside>
   <main class="main">
     <header class="header" id="overview">
       <div class="headrow"><div class="appicon">🎭</div><div>
-      <h1>app-scan-cli 侦察画像报告 <span class="pill">V5.4 Prototype</span></h1>
+      <h1>app-scan-cli 侦察画像报告 <span class="pill">V5.5 Prototype</span></h1>
       <div class="meta">
         <span>应用：示例样本</span>
         <span>包名：<strong class="mono">com.example.app</strong></span>
@@ -42,11 +46,11 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
         <span>大小：<strong>48.6 MB</strong></span>
         <span>SHA256：<strong class="mono">7f3a9d71460d56b4312623ef9a2c8fd463272a73fe388db68f82f6895e4891bc</strong></span>
       </div>
-      <div class="chips" style="margin-top:12px"><span class="pill">Common Baseline</span><span class="chip">app-recon</span><span class="chip">sdk-supply-chain</span><span class="chip">repackaging</span><span class="chip">whitelist enabled</span></div>
+      <div class="chips" style="margin-top:12px"><span class="pill">Common Baseline</span><span class="chip">app-recon</span><span class="chip">sdk-supply-chain</span><span class="chip">anti-analysis</span><span class="chip">fraud-risk</span></div>
       </div></div>
     </header>
     <section class="summary">
-      <div class="sum"><div class="n">15</div><div class="l">扫描维度</div></div>
+      <div class="sum"><div class="n">17</div><div class="l">扫描维度</div></div>
       <div class="sum"><div class="n">3</div><div class="l">High</div></div>
       <div class="sum"><div class="n">42</div><div class="l">权限</div></div>
       <div class="sum"><div class="n">1,852</div><div class="l">文件</div></div>
@@ -58,7 +62,6 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
         <input id="search" placeholder="搜索报告内容...">
         <button class="btn" onclick="filterSeverity('high')">High</button>
         <button class="btn" onclick="filterSeverity('')">全部</button>
-        <button class="btn" onclick="toggleTheme()">切换主题</button>
       </div>
 
       <section class="section" id="plan">
@@ -100,6 +103,39 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
             <details open><summary><span class="dir">📁 lib/</span> <span class="muted">76 项</span></summary><div class="indent"><span class="dir">📁 arm64-v8a/</span></div><div class="indent"><span class="file">📄 libsample.so</span></div></details>
             <details><summary><span class="dir">📁 res/</span> <span class="muted">487 项</span></summary><div class="indent">点击后展开</div></details>
           </div>
+        </div>
+      </section>
+
+      <section class="section" id="sdk">
+        <div class="section-head"><h2>三方 SDK / 供应链画像</h2><span class="pill">聚合前缀 · 官方库跳过</span></div>
+        <div class="section-body">
+          <div class="grid three">
+            <div class="mini"><div class="n">12</div><div class="l">SDK 识别数</div></div>
+            <div class="mini"><div class="n">2,148</div><div class="l">总匹配数</div></div>
+            <div class="mini"><div class="n">8,214</div><div class="l">官方类跳过</div></div>
+          </div>
+          <table><tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>聚合证据</th></tr>
+            <tr><td>支付宝 SDK</td><td><span class="pill">支付</span></td><td>DEX</td><td class="mono">com.alipay.sdk.*</td></tr>
+            <tr><td>ApkSignatureKillerEx / MT 去签</td><td><span class="sev critical">安全/签名绕过</span></td><td>NATIVE, STRING</td><td class="mono">libSignatureKiller.so · github.com/L-JINBIN/ApkSignatureKillerEx</td></tr>
+            <tr><td>OkHttp</td><td><span class="chip">网络</span></td><td>DEX</td><td class="mono">okhttp3.*</td></tr>
+          </table>
+          <div class="note">Android/Jetpack/Kotlin/Material 等官方开发库不进入三方 SDK 画像；DEX 证据按稳定包名前缀聚合。</div>
+        </div>
+      </section>
+
+      <section class="section" id="anti">
+        <div class="section-head"><h2>异常结构 / 反侦察洞察</h2><span class="pill">ZIP 结构风险</span></div>
+        <div class="section-body">
+          <div class="grid four">
+            <div class="mini"><div class="n critical">CRITICAL</div><div class="l">结构风险</div></div>
+            <div class="mini"><div class="n">25,132</div><div class="l">乱码/噪声文件名</div></div>
+            <div class="mini"><div class="n">2</div><div class="l">文件/目录冲突</div></div>
+            <div class="mini"><div class="n">1</div><div class="l">签名结构异常</div></div>
+          </div>
+          <table><tr><th>等级</th><th>类型</th><th>数量</th><th>样例</th><th>说明</th></tr>
+            <tr><td><span class="sev high">high</span></td><td>garbled_or_noise_filenames</td><td>25132</td><td class="mono">classes.dex/ۣؐ...json</td><td>海量异常非拉丁文件名，干扰静态枚举。</td></tr>
+            <tr><td><span class="sev high">high</span></td><td>file_directory_shadowing</td><td>2</td><td class="mono">classes.dex/...</td><td>同一路径既作为文件又作为目录前缀。</td></tr>
+          </table>
         </div>
       </section>
 
@@ -153,6 +189,23 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
             <tr><td>Internal / Debug</td><td><span class="sev medium">medium</span></td><td>assets/config.json</td><td class="mono">debug.api=http://debug.example.local/api</td></tr>
           </table>
           <div class="note">所有检测值原样展示；全量字符串仍通过 <a href="attachments/strings.txt">attachments/strings.txt</a> 提供。</div>
+        </div>
+      </section>
+
+      <section class="section" id="fraud">
+        <div class="section-head"><h2>涉诈 / 灰产风险洞察</h2><span class="pill">组合画像 · 非法律定性</span></div>
+        <div class="section-body">
+          <div class="grid three">
+            <div class="mini"><div class="n critical">CRITICAL</div><div class="l">风险等级</div></div>
+            <div class="mini"><div class="n">100</div><div class="l">风险分</div></div>
+            <div class="mini"><div class="n">5</div><div class="l">指标数</div></div>
+          </div>
+          <table><tr><th>等级</th><th>维度</th><th>证据</th><th>说明</th></tr>
+            <tr><td><span class="sev high">high</span></td><td>金融/投资语义</td><td class="mono">com.lantu.stock.StockApplication</td><td>内部类名呈现股票/证券业务语义。</td></tr>
+            <tr><td><span class="sev high">high</span></td><td>品牌/包名错配</td><td class="mono">HA-ZG / com.tnspmk.nlnwixpb</td><td>随机化包名与金融业务类名不一致。</td></tr>
+            <tr><td><span class="sev high">high</span></td><td>反分析/结构伪装</td><td class="mono">乱码文件名 + 签名异常</td><td>降低静态分析可信度。</td></tr>
+          </table>
+          <div class="note">该维度用于研判优先级，不替代人工取证或法律定性。</div>
         </div>
       </section>
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>app-scan-cli SDK 规则编辑器</title>
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--panel:#172033;--panel2:#111827;--text:#e5edf7;--muted:#9fb0c8;--border:#334155;--accent:#14b8a6;--danger:#fb7185;--warn:#f59e0b;--link:#67e8f9}
+body[data-theme=light]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#f8fafc;--text:#172033;--muted:#66758a;--border:#d8e0ea;--accent:#0f766e;--danger:#be123c;--warn:#a16207;--link:#0369a1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.55}.wrap{max-width:1280px;margin:0 auto;padding:24px}.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:16px}h1{font-size:24px;margin:0 0 6px}.muted{color:var(--muted);font-size:13px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row{display:grid;grid-template-columns:1.2fr 1.2fr .8fr .8fr .5fr auto;gap:8px;margin-bottom:8px;align-items:center}input,select,textarea,button{border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--text);padding:8px 10px;font:inherit}textarea{width:100%;min-height:260px;font-family:Consolas,"SF Mono",monospace;font-size:12px}button{cursor:pointer}button.primary{background:rgba(20,184,166,.18);border-color:var(--accent);color:var(--accent)}button.danger{background:rgba(251,113,133,.12);border-color:var(--danger);color:var(--danger)}button:hover{filter:brightness(1.08)}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.badge{display:inline-flex;border:1px solid var(--border);border-radius:999px;padding:2px 8px;font-size:12px;color:var(--muted)}.error{color:var(--danger);white-space:pre-wrap}.ok{color:var(--accent)}.table-head{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.rule-list{max-height:420px;overflow:auto;padding-right:4px}.help code{color:var(--link)}@media(max-width:900px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.top{display:block}}
+</style>
+</head>
+<body data-theme="dark">
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>app-scan-cli SDK 规则编辑器</h1>
+      <div class="muted">本页面为纯本地单页 HTML，不连接网络。编辑后下载 JSON，再用 CLI 导入数据库。</div>
+    </div>
+    <button id="themeBtn" type="button">切换亮色</button>
+  </div>
+
+  <div class="panel help">
+    <div class="badge">导入命令</div>
+    <p class="muted">保存 JSON 后执行：<code>python -m app_scan_cli.main sdk-rules import sdk-rules.json --clear</code>。查看当前规则：<code>python -m app_scan_cli.main sdk-rules export sdk-rules.json</code>。</p>
+  </div>
+
+  <div class="panel">
+    <h2>规则列表 <span class="badge" id="countBadge">0 条</span></h2>
+    <div class="toolbar">
+      <button class="primary" id="addBtn" type="button">新增规则</button>
+      <button id="sampleBtn" type="button">载入示例</button>
+      <button id="sortBtn" type="button">按名称排序</button>
+      <button class="danger" id="clearBtn" type="button">清空</button>
+    </div>
+    <div class="row table-head"><div>匹配值 name</div><div>展示名 label</div><div>类型</div><div>类别</div><div>正则</div><div>操作</div></div>
+    <div id="ruleList" class="rule-list"></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>JSON 导入 / 导出</h2>
+      <div class="toolbar">
+        <input id="fileInput" type="file" accept="application/json,.json">
+        <button class="primary" id="downloadBtn" type="button">下载 JSON</button>
+        <button id="copyBtn" type="button">复制 JSON</button>
+      </div>
+      <textarea id="jsonBox" spellcheck="false"></textarea>
+      <div id="message" class="muted"></div>
+    </div>
+    <div class="panel">
+      <h2>格式说明</h2>
+      <p class="muted">规则字段：</p>
+      <ul class="muted">
+        <li><code>name</code>：匹配值，例如 <code>com.vendor.sdk</code>、<code>libvendor.so</code>。</li>
+        <li><code>label</code>：报告展示名。</li>
+        <li><code>match_type</code>：<code>NATIVE</code>、<code>SERVICE</code>、<code>ACTIVITY</code>、<code>RECEIVER</code>、<code>PROVIDER</code>、<code>DEX</code>、<code>FILE</code>、<code>STRING</code>。</li>
+        <li><code>is_regex</code>：是否按正则匹配。</li>
+        <li><code>category</code>：广告、支付、统计、推送、安全/风控等。</li>
+      </ul>
+      <p class="muted">DEX 规则建议写到 SDK 稳定包名前缀，例如 <code>com.alipay.sdk</code>；报告会自动聚合为 <code>com.alipay.sdk.*</code>。</p>
+    </div>
+  </div>
+</div>
+<script>
+const TYPE_OPTIONS=["NATIVE","SERVICE","ACTIVITY","RECEIVER","PROVIDER","DEX","FILE","STRING"];
+const STORAGE_KEY="app-scan-cli-sdk-rules-editor";
+let rules=[];
+const list=document.getElementById("ruleList"), box=document.getElementById("jsonBox"), msg=document.getElementById("message"), countBadge=document.getElementById("countBadge");
+function normalizeRule(rule){return {name:String(rule.name||"").trim(),label:String(rule.label||rule.name||"").trim(),match_type:String(rule.match_type||rule.type||"DEX").toUpperCase(),category:String(rule.category||""),is_regex:Boolean(rule.is_regex||rule.isRegexRule),regex_name:String(rule.regex_name||rule.regexName||""),enabled:rule.enabled!==false}}
+function syncJson(){const payload={schema_version:1,rules:rules.map(normalizeRule).filter(r=>r.name)};box.value=JSON.stringify(payload,null,2);countBadge.textContent=payload.rules.length+" 条";localStorage.setItem(STORAGE_KEY,box.value)}
+function render(){list.innerHTML="";rules.forEach((rule,index)=>{rule=normalizeRule(rule);const row=document.createElement("div");row.className="row";row.innerHTML=`<input data-k="name" value="${escapeHtml(rule.name)}" placeholder="com.vendor.sdk"><input data-k="label" value="${escapeHtml(rule.label)}" placeholder="Vendor SDK"><select data-k="match_type">${TYPE_OPTIONS.map(t=>`<option ${t===rule.match_type?"selected":""}>${t}</option>`).join("")}</select><input data-k="category" value="${escapeHtml(rule.category)}" placeholder="广告/支付/安全"><input data-k="is_regex" type="checkbox" ${rule.is_regex?"checked":""}><button type="button" data-del="${index}">删除</button>`;row.querySelectorAll("input,select").forEach(input=>input.addEventListener("input",()=>{const key=input.dataset.k;rules[index][key]=key==="is_regex"?input.checked:input.value;syncJson()}));row.querySelector("button").addEventListener("click",()=>{rules.splice(index,1);render();syncJson()});list.appendChild(row)});syncJson()}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+function setMessage(text,ok=true){msg.className=ok?"ok":"error";msg.textContent=text}
+function loadFromJson(text){try{const payload=JSON.parse(text);rules=(Array.isArray(payload)?payload:payload.rules||[]).map(normalizeRule);render();setMessage("已载入 "+rules.length+" 条规则")}catch(err){setMessage("JSON 解析失败: "+err.message,false)}}
+document.getElementById("addBtn").onclick=()=>{rules.push({name:"",label:"",match_type:"DEX",category:"",is_regex:false,enabled:true});render()};
+document.getElementById("sampleBtn").onclick=()=>{rules=[{name:"com.example.sdk",label:"Example SDK",match_type:"DEX",category:"示例",is_regex:false,enabled:true},{name:"libexample.so",label:"Example Native",match_type:"NATIVE",category:"示例",is_regex:false,enabled:true}];render();setMessage("已载入示例规则")};
+document.getElementById("sortBtn").onclick=()=>{rules.sort((a,b)=>String(a.name).localeCompare(String(b.name)));render()};
+document.getElementById("clearBtn").onclick=()=>{if(confirm("确认清空当前页面规则？")){rules=[];render();setMessage("已清空")}};
+document.getElementById("downloadBtn").onclick=()=>{syncJson();const blob=new Blob([box.value],{type:"application/json;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sdk-rules.json";a.click();URL.revokeObjectURL(a.href)};
+document.getElementById("copyBtn").onclick=async()=>{syncJson();await navigator.clipboard.writeText(box.value);setMessage("JSON 已复制")};
+document.getElementById("fileInput").onchange=e=>{const file=e.target.files[0];if(!file)return;file.text().then(loadFromJson)};
+box.addEventListener("blur",()=>loadFromJson(box.value));
+document.getElementById("themeBtn").onclick=()=>{document.body.dataset.theme=document.body.dataset.theme==="dark"?"light":"dark";document.getElementById("themeBtn").textContent=document.body.dataset.theme==="dark"?"切换亮色":"切换暗色"};
+const saved=localStorage.getItem(STORAGE_KEY);if(saved){loadFromJson(saved)}else{render()}
+</script>
+</body>
+</html>

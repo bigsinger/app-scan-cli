@@ -110,8 +110,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
 .toolbar input::placeholder{color:var(--muted)}
 .toolbar .btn{padding:5px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
 .toolbar .btn:hover{background:var(--panel);border-color:var(--accent)}
+.theme-toggle-fixed{position:fixed;top:14px;right:18px;z-index:50;padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);cursor:pointer;font-size:12px}
+.theme-toggle-fixed:hover{border-color:var(--accent);color:var(--accent)}
 .hidden{display:none!important}
-.theme-toggle{margin-left:auto}
 .section-head .pill{user-select:none}
 .crypto-encoded-table th:nth-child(1),.crypto-encoded-table td:nth-child(1){width:92px;white-space:nowrap}
 .crypto-encoded-table th:nth-child(2),.crypto-encoded-table td:nth-child(2){width:72px;white-space:nowrap}
@@ -120,10 +121,11 @@ table tr:hover td{background:rgba(96,165,250,.05)}
 .crypto-encoded-table th:nth-child(5),.crypto-encoded-table td:nth-child(5){width:24%}
 .crypto-encoded-table th:nth-child(6),.crypto-encoded-table td:nth-child(6){width:auto}
 @media(max-width:1100px){.sidebar{display:none}.main{margin-left:0;width:100%}.summary{grid-template-columns:repeat(4,1fr)}.grid.four{grid-template-columns:1fr 1fr}.profile-band,.grid.two,.grid.three{grid-template-columns:1fr}.content{padding:14px}.header{padding:20px 16px}}
-@media print{.sidebar,.toolbar{display:none}.main{margin-left:0;width:100%}body{background:#fff;color:#111}.section,.subsection{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}.header{background:#fff;color:#111}.muted{color:#555}.summary{background:#fff}.sum-item{border-color:#ddd}}
+@media print{.sidebar,.toolbar,.theme-toggle-fixed{display:none}.main{margin-left:0;width:100%}body{background:#fff;color:#111}.section,.subsection{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}.header{background:#fff;color:#111}.muted{color:#555}.summary{background:#fff}.sum-item{border-color:#ddd}}
 </style>
 </head>
 <body data-theme="dark">
+<button class="theme-toggle-fixed" id="themeToggle" type="button">切换亮色</button>
 {% macro render_file_nodes(nodes) -%}
 {% for node in nodes %}
 {% if node.type == 'directory' %}
@@ -176,13 +178,15 @@ table tr:hover td{background:rgba(96,165,250,.05)}
     <a href="#file_manifest" class="lv2">2.6 文件清单</a>
     <a href="#third_party_sdk" class="lv2">2.7 三方 SDK</a>
     <a href="#packer" class="lv2">2.8 加固检测</a>
-    <a href="#repackaging" class="lv2">2.9 二次打包检测</a>
-    <a href="#network" class="lv2">2.10 域名与 IP</a>
-    <a href="#cryptography" class="lv2">2.11 加解密算法</a>
-    <a href="#plaintext" class="lv2">2.12 明文字符串</a>
-    <a href="#webview" class="lv2">2.13 WebView</a>
-    <a href="#app_type" class="lv2">2.14 App 类型识别</a>
-    <a href="#code_security" class="lv2">2.15 代码安全能力</a>
+    <a href="#anti_analysis_insights" class="lv2">2.9 异常结构洞察</a>
+    <a href="#repackaging" class="lv2">2.10 二次打包检测</a>
+    <a href="#network" class="lv2">2.11 域名与 IP</a>
+    <a href="#cryptography" class="lv2">2.12 加解密算法</a>
+    <a href="#plaintext" class="lv2">2.13 明文字符串</a>
+    <a href="#webview" class="lv2">2.14 WebView</a>
+    <a href="#app_type" class="lv2">2.15 App 类型识别</a>
+    <a href="#code_security" class="lv2">2.16 代码安全能力</a>
+    <a href="#fraud_risk" class="lv2">2.17 涉诈/灰产洞察</a>
 {% set ns = report.profiles|length %}
 {% if ns > 0 %}
     <div class="nav-title">3. Profile 专题</div>
@@ -255,7 +259,6 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   <button class="btn" onclick="filterSev('critical')">Critical</button>
   <button class="btn" onclick="filterSev('high')">High</button>
   <button class="btn" onclick="filterSev('')">全部</button>
-  <button class="btn theme-toggle" id="themeToggle" type="button">切换亮色</button>
   <button class="btn" onclick="window.print()">🖨 打印</button>
 </div>
 
@@ -269,7 +272,7 @@ table tr:hover td{background:rgba(96,165,250,.05)}
     </div>
     <table style="margin-top:10px">
       <tr><th>来源</th><th>维度数</th><th>说明</th></tr>
-      <tr><td>Common Baseline</td><td>{{ report.sections|length }}</td><td>基础身份、签名、Manifest、权限、组件、SDK、加固、二次打包、网络、加解密、敏感信息与代码安全能力</td></tr>
+      <tr><td>Common Baseline</td><td>{{ report.sections|length }}</td><td>基础身份、签名、Manifest、权限、组件、SDK、加固、异常结构、二次打包、网络、加解密、敏感信息、代码安全能力与涉诈/灰产画像</td></tr>
       <tr><td>App Type Enhancer</td><td>—</td><td>根据 App 类型自动追加</td></tr>
     </table>
 {% if report.tool_status %}
@@ -342,11 +345,19 @@ table tr:hover td{background:rgba(96,165,250,.05)}
     <table>
       <tr><th>项目</th><th>结果</th><th>关注点</th></tr>
 {% set sig = report.sections.get('signature', {}).get('data', {}) %}
+      <tr><td>整体验证</td><td>{% if sig.get('verified') == 'true' %}<span class="pill green">Verifies</span>{% elif sig.get('verified') == 'false' %}<span class="pill red">Does not verify</span>{% else %}<span class="pill orange">unknown</span>{% endif %}</td><td>{{ sig.get('degraded_reason', '—') or '—' }}</td></tr>
       <tr><td>V1 签名</td><td>{% if sig.get('v1', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>兼容旧系统</td></tr>
       <tr><td>V2 签名</td><td>{% if sig.get('v2', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>完整性保护</td></tr>
       <tr><td>V3 签名</td><td>{% if sig.get('v3', 'unknown') == 'true' %}<span class="pill green">有效</span>{% else %}<span class="pill orange">—</span>{% endif %}</td><td>支持 key rotation</td></tr>
+      <tr><td>V3.1 / V4</td><td>V3.1={{ sig.get('v31', 'unknown') }}，V4={{ sig.get('v4', sig.get('v4_idsig', 'unknown')) }}</td><td>新版本签名方案</td></tr>
+      <tr><td>签名者数量</td><td>{{ sig.get('number_of_signers', 0) }}</td><td>apksigner --print-certs</td></tr>
       <tr><td>签名算法</td><td>{{ sig.get('signature_algorithm', '—') }}</td><td>—</td></tr>
       <tr><td>签发者</td><td>{{ sig.get('signer_subject', '—') }}</td><td>—</td></tr>
+      <tr><td>证书 SHA-256</td><td class="mono">{{ sig.get('signer_cert_sha256', '—') }}</td><td>证书指纹</td></tr>
+      <tr><td>证书 SHA-1</td><td class="mono">{{ sig.get('signer_cert_sha1', '—') }}</td><td>证书指纹</td></tr>
+      <tr><td>证书 MD5</td><td class="mono">{{ sig.get('signer_cert_md5', '—') }}</td><td>证书指纹</td></tr>
+      <tr><td>公钥 SHA-256</td><td class="mono">{{ sig.get('public_key_sha256', '—') }}</td><td>公钥指纹</td></tr>
+      <tr><td>警告数量</td><td>{{ sig.get('warning_count', 0) }}</td><td>{% if sig.get('warnings') %}{{ sig.get('warnings', [])[0] }}{% else %}—{% endif %}</td></tr>
     </table>
   </div>
 </section>
@@ -456,7 +467,7 @@ table tr:hover td{background:rgba(96,165,250,.05)}
     <div class="grid three">
       <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('sdk_count', 0) }}</div><div class="l">SDK 识别数</div></div>
       <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('total_matches', 0) }}</div><div class="l">总匹配数</div></div>
-      <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('category_summary', {})|length }}</div><div class="l">SDK 类别</div></div>
+      <div class="mini"><div class="n">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('official_skipped_classes', 0) }}</div><div class="l">官方类跳过</div></div>
     </div>
     <table style="margin-top:10px">
       <tr><th>SDK 名称</th><th>类别</th><th>匹配类型</th><th>证据</th></tr>
@@ -469,6 +480,7 @@ table tr:hover td{background:rgba(96,165,250,.05)}
       </tr>
 {% endfor %}
     </table>
+    <div class="note">{{ report.sections.get('third_party_sdk', {}).get('data', {}).get('aggregation_strategy', '') }} 官方规则跳过 {{ report.sections.get('third_party_sdk', {}).get('data', {}).get('official_skipped_rules', 0) }} 条。</div>
   </div>
 </section>
 
@@ -491,9 +503,38 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.9 二次打包 -->
+<!-- 2.9 异常结构 / 反侦察洞察 -->
+<section class="section" id="anti_analysis_insights">
+  <div class="section-head"><h2><span class="icon">🧱</span> 2.9 异常结构 / 反侦察洞察</h2><span class="pill {{ 'red' if report.sections.get('anti_analysis_insights', {}).get('data', {}).get('risk_level') in ['critical', 'high'] else 'orange' if report.sections.get('anti_analysis_insights', {}).get('data', {}).get('risk_level') == 'medium' else 'blue' }}">{{ report.sections.get('anti_analysis_insights', {}).get('summary', '') }}</span></div>
+  <div class="section-body">
+{% set anti = report.sections.get('anti_analysis_insights', {}).get('data', {}) %}
+    <div class="grid four">
+      <div class="mini"><div class="n" style="color:var(--{{ 'danger' if anti.get('risk_level') == 'critical' else 'high' if anti.get('risk_level') == 'high' else 'med' if anti.get('risk_level') == 'medium' else 'info' }})">{{ anti.get('risk_level', 'info')|upper }}</div><div class="l">结构风险</div></div>
+      <div class="mini"><div class="n">{{ anti.get('garbled_filename_count', 0) }}</div><div class="l">乱码/噪声文件名</div></div>
+      <div class="mini"><div class="n">{{ anti.get('duplicate_entry_count', 0) }}</div><div class="l">重复 ZIP 条目</div></div>
+      <div class="mini"><div class="n">{{ anti.get('file_directory_shadow_count', 0) }}</div><div class="l">文件/目录冲突</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>等级</th><th>类型</th><th>数量</th><th>样例</th><th>说明</th></tr>
+{% for item in anti.get('items', []) %}
+      <tr>
+        <td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td>
+        <td><span class="chip">{{ item.type }}</span></td>
+        <td>{{ item.count }}</td>
+        <td class="mono">{{ item.samples|join(' · ') }}</td>
+        <td>{{ item.description }}</td>
+      </tr>
+{% else %}
+      <tr><td colspan="5" class="muted" style="text-align:center">未识别到明显 ZIP/文件名反侦察结构</td></tr>
+{% endfor %}
+    </table>
+    <div class="note">{{ anti.get('methodology', '') }}</div>
+  </div>
+</section>
+
+<!-- 2.10 二次打包 -->
 <section class="section" id="repackaging">
-  <div class="section-head"><h2><span class="icon">🧬</span> 2.9 二次打包 / 签名绕过检测</h2><span class="pill {{ 'red' if report.sections.get('repackaging', {}).get('data', {}).get('risk_level') in ['critical', 'high'] else 'orange' if report.sections.get('repackaging', {}).get('data', {}).get('risk_level') == 'medium' else 'blue' }}">{{ report.sections.get('repackaging', {}).get('summary', '') }}</span></div>
+  <div class="section-head"><h2><span class="icon">🧬</span> 2.10 二次打包 / 签名绕过检测</h2><span class="pill {{ 'red' if report.sections.get('repackaging', {}).get('data', {}).get('risk_level') in ['critical', 'high'] else 'orange' if report.sections.get('repackaging', {}).get('data', {}).get('risk_level') == 'medium' else 'blue' }}">{{ report.sections.get('repackaging', {}).get('summary', '') }}</span></div>
   <div class="section-body">
 {% set repack = report.sections.get('repackaging', {}).get('data', {}) %}
     <div class="grid four">
@@ -521,9 +562,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.10 域名与 IP -->
+<!-- 2.11 域名与 IP -->
 <section class="section" id="network">
-  <div class="section-head"><h2><span class="icon">🌐</span> 2.10 域名与 IP</h2><span class="pill orange">{{ report.sections.get('network', {}).get('items_count', 0) }} 条</span></div>
+  <div class="section-head"><h2><span class="icon">🌐</span> 2.11 域名与 IP</h2><span class="pill orange">{{ report.sections.get('network', {}).get('items_count', 0) }} 条</span></div>
   <div class="section-body">
 {% set net = report.sections.get('network', {}).get('data', {}) %}
     <div class="grid four">
@@ -570,9 +611,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.11 加解密算法 -->
+<!-- 2.12 加解密算法 -->
 <section class="section" id="cryptography">
-  <div class="section-head"><h2><span class="icon">🔐</span> 2.11 加解密算法与编码识别</h2><span class="pill orange">{{ report.sections.get('cryptography', {}).get('summary', '') }}</span></div>
+  <div class="section-head"><h2><span class="icon">🔐</span> 2.12 加解密算法与编码识别</h2><span class="pill orange">{{ report.sections.get('cryptography', {}).get('summary', '') }}</span></div>
   <div class="section-body">
 {% set crypto = report.sections.get('cryptography', {}).get('data', {}) %}
     <div class="grid four">
@@ -612,9 +653,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.12 明文字符串 -->
+<!-- 2.13 明文字符串 -->
 <section class="section" id="plaintext">
-  <div class="section-head"><h2><span class="icon">📝</span> 2.12 明文字符串 / 敏感信息</h2><span class="pill orange">{{ report.sections.get('plaintext', {}).get('data', {}).get('suspicious_count', 0) }} 项</span></div>
+  <div class="section-head"><h2><span class="icon">📝</span> 2.13 明文字符串 / 敏感信息</h2><span class="pill orange">{{ report.sections.get('plaintext', {}).get('data', {}).get('suspicious_count', 0) }} 项</span></div>
   <div class="section-body">
 {% set pt = report.sections.get('plaintext', {}).get('data', {}) %}
     <div class="grid three">
@@ -645,9 +686,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.13 WebView -->
+<!-- 2.14 WebView -->
 <section class="section" id="webview">
-  <div class="section-head"><h2><span class="icon">🌍</span> 2.13 WebView / Hybrid 分析</h2><span class="pill orange">{{ report.sections.get('webview', {}).get('items_count', 0) }} 关注项</span></div>
+  <div class="section-head"><h2><span class="icon">🌍</span> 2.14 WebView / Hybrid 分析</h2><span class="pill orange">{{ report.sections.get('webview', {}).get('items_count', 0) }} 关注项</span></div>
   <div class="section-body">
 {% set wv = report.sections.get('webview', {}).get('data', {}) %}
     <table>
@@ -660,9 +701,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.14 App 类型 -->
+<!-- 2.15 App 类型 -->
 <section class="section" id="app_type">
-  <div class="section-head"><h2><span class="icon">🏷️</span> 2.14 App 类型识别</h2><span class="pill purple">{{ report.sections.get('app_type', {}).get('items_count', 0) }} 类型</span></div>
+  <div class="section-head"><h2><span class="icon">🏷️</span> 2.15 App 类型识别</h2><span class="pill purple">{{ report.sections.get('app_type', {}).get('items_count', 0) }} 类型</span></div>
   <div class="section-body">
 {% set at = report.sections.get('app_type', {}).get('data', {}) %}
     <table>
@@ -678,9 +719,9 @@ table tr:hover td{background:rgba(96,165,250,.05)}
   </div>
 </section>
 
-<!-- 2.15 代码安全能力 -->
+<!-- 2.16 代码安全能力 -->
 <section class="section" id="code_security">
-  <div class="section-head"><h2><span class="icon">🧭</span> 2.15 代码安全能力与风险线索</h2><span class="pill orange">{{ report.sections.get('code_security', {}).get('items_count', 0) }} 类</span></div>
+  <div class="section-head"><h2><span class="icon">🧭</span> 2.16 代码安全能力与风险线索</h2><span class="pill orange">{{ report.sections.get('code_security', {}).get('items_count', 0) }} 类</span></div>
   <div class="section-body">
 {% set code_sec = report.sections.get('code_security', {}).get('data', {}) %}
     <table>
@@ -698,6 +739,34 @@ table tr:hover td{background:rgba(96,165,250,.05)}
 {% endfor %}
     </table>
     <div class="note">{{ code_sec.get('coverage_note', '') }}</div>
+  </div>
+</section>
+
+<!-- 2.17 涉诈 / 灰产风险洞察 -->
+<section class="section" id="fraud_risk">
+  <div class="section-head"><h2><span class="icon">⚠️</span> 2.17 涉诈 / 灰产风险洞察</h2><span class="pill {{ 'red' if report.sections.get('fraud_risk', {}).get('data', {}).get('risk_level') in ['critical', 'high'] else 'orange' if report.sections.get('fraud_risk', {}).get('data', {}).get('risk_level') == 'medium' else 'blue' }}">{{ report.sections.get('fraud_risk', {}).get('summary', '') }}</span></div>
+  <div class="section-body">
+{% set fraud = report.sections.get('fraud_risk', {}).get('data', {}) %}
+    <div class="grid three">
+      <div class="mini"><div class="n" style="color:var(--{{ 'danger' if fraud.get('risk_level') == 'critical' else 'high' if fraud.get('risk_level') == 'high' else 'med' if fraud.get('risk_level') == 'medium' else 'info' }})">{{ fraud.get('risk_level', 'info')|upper }}</div><div class="l">风险等级</div></div>
+      <div class="mini"><div class="n">{{ fraud.get('score', 0) }}</div><div class="l">风险分</div></div>
+      <div class="mini"><div class="n">{{ fraud.get('indicator_count', 0) }}</div><div class="l">指标数</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>等级</th><th>维度</th><th>置信度</th><th>证据</th><th>说明</th></tr>
+{% for item in fraud.get('indicators', []) %}
+      <tr>
+        <td><span class="sev {{ item.severity }}">{{ item.severity }}</span></td>
+        <td><span class="chip">{{ item.category }}</span></td>
+        <td>{{ "%.0f"|format(item.confidence * 100) }}%</td>
+        <td class="mono">{% for ev in item.evidence[:5] %}{{ ev.label }}={{ ev.value }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+        <td>{{ item.description }}</td>
+      </tr>
+{% else %}
+      <tr><td colspan="5" class="muted" style="text-align:center">未形成涉诈/灰产组合风险画像</td></tr>
+{% endfor %}
+    </table>
+    <div class="note">{{ fraud.get('methodology', '') }}</div>
   </div>
 </section>
 

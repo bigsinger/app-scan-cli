@@ -29,6 +29,8 @@ console = Console()
 logger = setup_logger()
 # Default workspace uses project-relative paths
 _ws_default = Workspace()
+sdk_rules_app = typer.Typer(help="SDK rule editor and JSON import/export")
+app.add_typer(sdk_rules_app, name="sdk-rules")
 
 # ---- scan command ----
 
@@ -464,6 +466,76 @@ def report(
             console.print("[yellow]No reports yet[/yellow]")
     else:
         console.print("[yellow]Usage: app-scan-cli report [render|list][/yellow]")
+
+
+# ---- sdk-rules command ----
+
+@sdk_rules_app.command("editor")
+def sdk_rules_editor(
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Output HTML path"),
+    open_browser: bool = typer.Option(False, "--open", help="Open generated editor in browser"),
+):
+    """Generate the standalone local SDK rule editor HTML."""
+    from app_scan_cli.rule_editor.editor import write_sdk_rule_editor
+    import webbrowser
+
+    out_path = Path(output) if output else Workspace.project_root() / "tools" / "sdk-rule-editor.html"
+    html_path = write_sdk_rule_editor(out_path)
+    console.print(f"[green][OK] SDK rule editor:[/green] {html_path}")
+    if open_browser:
+        webbrowser.open(html_path.resolve().as_uri())
+
+
+@sdk_rules_app.command("export")
+def sdk_rules_export(
+    output: str = typer.Argument("sdk-rules.json", help="Output JSON path"),
+    include_disabled: bool = typer.Option(False, "--include-disabled", help="Include disabled rules"),
+    home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
+):
+    """Export SDK rules from local database to JSON."""
+    from app_scan_cli.rules.sdk_rule_io import save_rules_file
+    from app_scan_cli.db.repositories import RuleRepository
+
+    ws = Workspace(home) if home else _ws_default
+    db_path = ws.get_db_path()
+    if not db_path.exists():
+        console.print("[red][ERROR] Database not found. Run 'app-scan-cli init' first.[/red]")
+        raise typer.Exit(1)
+    conn = get_connection(db_path)
+    try:
+        rules = RuleRepository(conn).export_sdk_rules(include_disabled=include_disabled)
+    finally:
+        conn.close()
+    path = save_rules_file(output, rules)
+    console.print(f"[green][OK] Exported {len(rules)} SDK rules:[/green] {path}")
+
+
+@sdk_rules_app.command("import")
+def sdk_rules_import(
+    input_path: str = typer.Argument(..., help="Input JSON path from editor"),
+    clear: bool = typer.Option(False, "--clear", help="Clear existing SDK rules before import"),
+    home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
+):
+    """Import SDK rules JSON into local database."""
+    from app_scan_cli.rules.sdk_rule_io import load_rules_file
+    from app_scan_cli.db.repositories import RuleRepository
+
+    path = Path(input_path)
+    if not path.exists():
+        console.print(f"[red][ERROR] File not found: {path}[/red]")
+        raise typer.Exit(1)
+    ws = Workspace(home) if home else _ws_default
+    db_path = ws.get_db_path()
+    if not db_path.exists():
+        conn = init_database(db_path)
+    else:
+        conn = get_connection(db_path)
+    try:
+        rules = load_rules_file(path)
+        count = RuleRepository(conn).insert_sdk_rule_dicts(rules, clear_existing=clear)
+    finally:
+        conn.close()
+    console.print(f"[green][OK] Imported {count} SDK rules[/green]")
 
 
 # ---- version ----

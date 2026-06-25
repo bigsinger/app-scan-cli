@@ -1,5 +1,9 @@
 from __future__ import annotations
 from pathlib import Path
+import os
+import re
+import struct
+import subprocess
 import zipfile
 
 from app_scan_cli.utils.logging import configure_androguard_logging
@@ -40,7 +44,8 @@ class ResourceParser:
         adaptive icons are intentionally skipped because the report is static
         HTML and cannot render Android vector/adaptive resources directly.
         """
-        candidates: list[str] = []
+        preferred_candidates = self._aapt_badging_icon_paths(apk_path)
+        candidates: list[str] = list(preferred_candidates)
 
         try:
             configure_androguard_logging()
@@ -61,6 +66,8 @@ class ResourceParser:
         if resource_name:
             candidates.extend(self._matching_icon_paths(file_names, resource_name))
         candidates.extend(self._matching_icon_paths(file_names, "ic_launcher"))
+        candidates.extend(self._matching_icon_paths(file_names, "ic_launcher_foreground"))
+        candidates.extend(self._matching_icon_paths(file_names, "ic_launcher_round"))
         candidates.extend(self._matching_icon_paths(file_names, "app_icon"))
         candidates.extend(self._matching_icon_paths(file_names, "icon"))
 
@@ -78,7 +85,8 @@ class ResourceParser:
 
         try:
             with zipfile.ZipFile(apk_path) as archive:
-                for path in self._rank_icon_paths(ordered):
+                best: tuple[tuple[int, ...], dict] | None = None
+                for path in self._rank_icon_paths(ordered, preferred_candidates):
                     media_type = self._media_type(path)
                     if not media_type:
                         continue
@@ -88,13 +96,26 @@ class ResourceParser:
                         continue
                     if not content:
                         continue
+                    image_info = self._image_info(content)
+                    if self._is_tiny_placeholder(image_info, len(content)):
+                        continue
                     suffix = Path(path).suffix.lower() or ".png"
-                    return {
+                    record = {
                         "source_path": path,
                         "relative_path": f"assets/app-icon{suffix}",
                         "media_type": media_type,
                         "content": content,
                     }
+                    score = self._icon_content_score(
+                        path,
+                        content_size=len(content),
+                        image_info=image_info,
+                        preferred=path in preferred_candidates,
+                    )
+                    if best is None or score > best[0]:
+                        best = (score, record)
+                if best:
+                    return best[1]
         except (OSError, zipfile.BadZipFile):
             return {}
 
@@ -138,8 +159,17 @@ class ResourceParser:
             ".gif": "image/gif",
         }.get(suffix, "")
 
+    @classmethod
+    def _rank_icon_paths(cls, paths: list[str], preferred_paths: list[str] | None = None) -> list[str]:
+        preferred = set(preferred_paths or [])
+
+        def score(path: str) -> tuple[int, int, int, int, str]:
+            return (*cls._path_score(path, preferred=path in preferred), path)
+
+        return sorted(paths, key=score, reverse=True)
+
     @staticmethod
-    def _rank_icon_paths(paths: list[str]) -> list[str]:
+    def _path_score(path: str, *, preferred: bool = False) -> tuple[int, int, int, int]:
         density_score = {
             "xxxhdpi": 70,
             "xxhdpi": 60,
@@ -150,16 +180,129 @@ class ResourceParser:
         }
         ext_score = {".png": 4, ".webp": 3, ".jpg": 2, ".jpeg": 2, ".gif": 1}
 
-        def score(path: str) -> tuple[int, int, int, str]:
-            lower = path.lower()
-            density = max((value for key, value in density_score.items() if key in lower), default=0)
-            stem = Path(lower).stem
-            name_score = 20 if stem == "ic_launcher" else 10 if "launcher" in stem or "icon" in stem else 0
-            return (
-                density,
-                name_score,
-                ext_score.get(Path(lower).suffix, 0),
-                path,
-            )
+        lower = path.lower()
+        density = max((value for key, value in density_score.items() if key in lower), default=0)
+        stem = Path(lower).stem
+        name_score = 30 if stem in {"ic_launcher", "icon_default", "app_icon"} else 15 if "launcher" in stem or "icon" in stem else 0
+        return (
+            100 if preferred else 0,
+            density,
+            name_score,
+            ext_score.get(Path(lower).suffix, 0),
+        )
 
-        return sorted(paths, key=score, reverse=True)
+    @classmethod
+    def _icon_content_score(
+        cls,
+        path: str,
+        *,
+        content_size: int,
+        image_info: dict,
+        preferred: bool = False,
+    ) -> tuple[int, ...]:
+        width = int(image_info.get("width") or 0)
+        height = int(image_info.get("height") or 0)
+        area = width * height
+        path_score = cls._path_score(path, preferred=preferred)
+        return (
+            path_score[0],
+            1 if area >= 16 * 16 else 0,
+            path_score[1],
+            path_score[2],
+            min(area, 1024 * 1024),
+            path_score[3],
+            min(content_size, 1_000_000),
+        )
+
+    @staticmethod
+    def _image_info(content: bytes) -> dict:
+        if content.startswith(b"\x89PNG\r\n\x1a\n") and content[12:16] == b"IHDR" and len(content) >= 24:
+            width, height = struct.unpack(">II", content[16:24])
+            return {"format": "png", "width": width, "height": height}
+        if content.startswith(b"\xff\xd8"):
+            index = 2
+            while index + 9 < len(content):
+                if content[index] != 0xFF:
+                    index += 1
+                    continue
+                marker = content[index + 1]
+                index += 2
+                if marker in {0xD8, 0xD9}:
+                    continue
+                if index + 2 > len(content):
+                    break
+                segment_length = struct.unpack(">H", content[index : index + 2])[0]
+                if marker in range(0xC0, 0xC4) and index + 7 <= len(content):
+                    height, width = struct.unpack(">HH", content[index + 3 : index + 7])
+                    return {"format": "jpeg", "width": width, "height": height}
+                index += max(segment_length, 2)
+        if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+            return {"format": "webp", "width": 0, "height": 0}
+        return {}
+
+    @staticmethod
+    def _is_tiny_placeholder(image_info: dict, content_size: int) -> bool:
+        width = int(image_info.get("width") or 0)
+        height = int(image_info.get("height") or 0)
+        if width and height and (width < 16 or height < 16):
+            return True
+        return content_size <= 128 and width <= 2 and height <= 2
+
+    def _aapt_badging_icon_paths(self, apk_path: str | Path) -> list[str]:
+        aapt2 = self._find_aapt2()
+        if not aapt2:
+            return []
+        try:
+            result = subprocess.run(
+                [aapt2, "dump", "badging", str(apk_path)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=20,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+
+        if not result.stdout:
+            return []
+        icons: list[str] = []
+        for line in result.stdout.splitlines():
+            if "application-icon" not in line and not line.startswith("application:"):
+                continue
+            for match in re.finditer(r"(?:icon|application-icon(?:-\d+)?)='([^']+)'", line):
+                value = match.group(1).replace("\\", "/").strip("/")
+                if value:
+                    icons.append(value)
+        return self._dedupe(icons)
+
+    @staticmethod
+    def _find_aapt2() -> str:
+        candidates = [
+            os.environ.get("AAPT2", ""),
+            r"F:\osopen\APKInfo\bin\tool\aapt2.exe",
+            r"F:\osopen\APKInfo\bin\tool\aapt.exe",
+        ]
+        android_home = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+        if android_home:
+            build_tools = Path(android_home) / "build-tools"
+            if build_tools.exists():
+                for path in sorted(build_tools.glob("*/aapt2.exe"), reverse=True):
+                    candidates.append(str(path))
+                for path in sorted(build_tools.glob("*/aapt.exe"), reverse=True):
+                    candidates.append(str(path))
+        for candidate in candidates:
+            if candidate and Path(candidate).exists():
+                return str(candidate)
+        return ""
+
+    @staticmethod
+    def _dedupe(values: list[str]) -> list[str]:
+        seen = set()
+        result = []
+        for value in values:
+            if value in seen:
+                continue
+            seen.add(value)
+            result.append(value)
+        return result

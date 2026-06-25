@@ -45,6 +45,9 @@ class ApkParser:
                 "size": info.file_size,
                 "compress_size": info.compress_size,
                 "crc": info.CRC,
+                "flag_bits": info.flag_bits,
+                "encrypted": bool(info.flag_bits & 0x1),
+                "compress_type": info.compress_type,
                 "is_dir": info.filename.endswith("/"),
                 "ext": Path(info.filename).suffix.lower(),
             })

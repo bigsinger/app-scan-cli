@@ -784,6 +784,69 @@ table tr:hover td{background:rgba(96,165,250,.05)}
 </section>
 {% endif %}
 
+<!-- 4.1 动态分析 -->
+<section class="section" id="dynamic">
+  <div class="section-head"><h2><span class="icon">📡</span> 4.1 动态分析 / adb 运行时采集</h2><span class="pill {{ 'green' if report.sections.get('dynamic') else 'blue' }}">{{ report.sections.get('dynamic', {}).get('summary', '未启用') }}</span></div>
+  <div class="section-body">
+{% set dyn = report.sections.get('dynamic', {}).get('data', {}) %}
+{% if dyn %}
+    <div class="grid four">
+      <div class="mini"><div class="n">{{ dyn.get('depth', 'basic') }}</div><div class="l">采集深度</div></div>
+      <div class="mini"><div class="n">{{ dyn.get('device_count', 0) }}</div><div class="l">在线设备</div></div>
+      <div class="mini"><div class="n" style="color:var(--{{ 'accent' if dyn.get('install', {}).get('success') else 'high' }})">{{ '成功' if dyn.get('install', {}).get('success') else '失败' }}</div><div class="l">安装</div></div>
+      <div class="mini"><div class="n" style="color:var(--{{ 'accent' if dyn.get('process', {}).get('running') else 'high' }})">{{ '运行' if dyn.get('process', {}).get('running') else '未运行' }}</div><div class="l">进程</div></div>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>项目</th><th>结果</th><th>原始信息</th></tr>
+      <tr><td>adb</td><td>{{ dyn.get('adb_version', '—') }}</td><td class="mono">{{ dyn.get('adb_path', '—') }}</td></tr>
+      <tr><td>设备</td><td>{{ dyn.get('selected_device', '—') }}</td><td class="mono">{% for d in dyn.get('devices', []) %}{{ d.serial }}={{ d.state }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+      <tr><td>包名</td><td class="mono">{{ dyn.get('package_name', '—') }}</td><td class="mono">{{ dyn.get('launch_activity', '—') }}</td></tr>
+      <tr><td>安装</td><td><span class="sev {{ 'low' if dyn.get('install', {}).get('success') else 'medium' }}">{{ 'success' if dyn.get('install', {}).get('success') else 'failed' }}</span></td><td class="mono">{{ dyn.get('install', {}).get('stdout', '') or dyn.get('install', {}).get('stderr', '') or dyn.get('install', {}).get('reason', '') }}</td></tr>
+      <tr><td>启动</td><td><span class="sev {{ 'low' if dyn.get('launch', {}).get('success') else 'medium' }}">{{ 'success' if dyn.get('launch', {}).get('success') else 'failed' }}</span></td><td class="mono">{{ dyn.get('launch', {}).get('stdout', '') or dyn.get('launch', {}).get('stderr', '') or dyn.get('launch', {}).get('reason', '') }}</td></tr>
+    </table>
+{% set logcat = dyn.get('logcat', {}) %}
+    <div class="subsection"><h3>logcat 摘要</h3>
+      <div class="grid four">
+        <div class="mini"><div class="n">{{ logcat.get('line_count', 0) }}</div><div class="l">日志行</div></div>
+        <div class="mini"><div class="n" style="color:var(--high)">{{ logcat.get('suspicious_count', 0) }}</div><div class="l">关注行</div></div>
+        <div class="mini"><div class="n">{{ logcat.get('hosts', [])|length }}</div><div class="l">主机名</div></div>
+        <div class="mini"><div class="n">{{ logcat.get('ips', [])|length }}</div><div class="l">IP</div></div>
+      </div>
+      <table style="margin-top:10px"><tr><th>类型</th><th>值</th></tr>
+{% for line in logcat.get('suspicious_lines', []) %}
+        <tr><td><span class="sev medium">关注行</span></td><td class="mono">{{ line }}</td></tr>
+{% else %}
+        <tr><td colspan="2" class="muted" style="text-align:center">logcat 未命中当前关注关键词</td></tr>
+{% endfor %}
+      </table>
+    </div>
+{% if dyn.get('network') %}
+    <div class="subsection"><h3>网络快照</h3>
+      <table><tr><th>范围</th><th>IP</th><th>原始行</th></tr>
+{% for item in dyn.get('network', {}).get('items', []) %}
+        <tr><td><span class="chip">{{ item.scope }}</span></td><td class="mono">{{ item.ips }}</td><td class="mono">{{ item.raw }}</td></tr>
+{% else %}
+        <tr><td colspan="3" class="muted" style="text-align:center">未在当前 adb 网络快照中映射到样本进程</td></tr>
+{% endfor %}
+      </table>
+      <div class="note">{{ dyn.get('network', {}).get('note', '') }}</div>
+    </div>
+{% endif %}
+{% if dyn.get('artifacts') %}
+    <div class="subsection"><h3>动态分析附件</h3>
+      <table><tr><th>附件</th><th>类型</th><th>大小</th><th>说明</th></tr>
+{% for artifact in dyn.get('artifacts', []) %}
+        <tr><td><a class="attachment-link" href="{{ artifact.relative_path }}">{{ artifact.title or artifact.relative_path }}</a></td><td>{{ artifact.media_type }}</td><td>{{ artifact.size_bytes|format_size }}</td><td>{{ artifact.description }}</td></tr>
+{% endfor %}
+      </table>
+    </div>
+{% endif %}
+{% else %}
+    <div class="note">本次扫描未启用动态分析。需要运行时采集时使用 <code>--dynamic</code>，可通过 <code>--dynamic-depth basic|standard|deep</code> 控制采集深度。</div>
+{% endif %}
+  </div>
+</section>
+
 <!-- 4.2 Findings -->
 <section class="section" id="findings">
   <div class="section-head"><h2><span class="icon">🚨</span> 4.2 重点 Findings 与证据</h2><span class="pill red">{{ report.findings|length }} 个</span></div>

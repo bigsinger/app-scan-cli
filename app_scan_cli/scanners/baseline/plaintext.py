@@ -159,13 +159,13 @@ class PlaintextScanner(BaseScanner):
     @staticmethod
     def _corpus(ctx: ScanContext):
         for value in filtered_values(ctx, ctx.dex_strings):
-            yield "classes*.dex", str(value)
+            yield "DEX 字符串池", str(value)
         for source, value in zip(ctx.resource_string_sources, ctx.resource_strings):
             if is_whitelisted(ctx, str(value)):
                 continue
             yield source, str(value)
         for value in ctx.native_strings:
-            yield "lib/*.so", str(value)
+            yield "Native 字符串池", str(value)
 
     @staticmethod
     def _skip_value(value: str) -> bool:

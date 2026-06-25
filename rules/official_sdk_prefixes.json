@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "description": "Package prefixes treated as official SDK/framework code in third-party SDK portrait.",
+  "prefixes": [
+    "android",
+    "androidx",
+    "com.android",
+    "dalvik",
+    "java",
+    "javax",
+    "kotlin",
+    "kotlinx",
+    "org.jetbrains",
+    "org.intellij",
+    "org.json",
+    "org.w3c",
+    "org.xmlpull",
+    "org.apache.http",
+    "com.google.android.material"
+  ]
+}

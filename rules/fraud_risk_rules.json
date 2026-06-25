@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "description": "Fraud/grayware risk portrait keywords and permission feature labels.",
+  "finance_keywords": {
+    "stock": "股票/证券",
+    "stocks": "股票/证券",
+    "lantu.stock": "股票/证券业务包名",
+    "证券": "证券",
+    "股票": "股票",
+    "行情": "行情",
+    "交易": "交易",
+    "投资": "投资",
+    "理财": "理财",
+    "充值": "充值",
+    "提现": "提现",
+    "银行卡": "银行卡",
+    "usdt": "虚拟币",
+    "wallet": "钱包"
+  },
+  "fraud_keywords": {
+    "客服": "客服导流",
+    "邀请": "邀请/拉新",
+    "邀请码": "邀请/拉新",
+    "返利": "返利",
+    "实名": "实名/KYC",
+    "kyc": "实名/KYC",
+    "otc": "场外交易",
+    "whatsapp": "站外导流",
+    "telegram": "站外导流"
+  },
+  "sensitive_collection_permissions": {
+    "android.permission.CAMERA": "摄像头",
+    "android.permission.READ_MEDIA_IMAGES": "读取图片",
+    "android.permission.READ_MEDIA_VIDEO": "读取视频",
+    "android.permission.READ_EXTERNAL_STORAGE": "读取存储",
+    "android.permission.ACCESS_FINE_LOCATION": "精确定位",
+    "android.permission.READ_PHONE_STATE": "设备标识"
+  }
+}

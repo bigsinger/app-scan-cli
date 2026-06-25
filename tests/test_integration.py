@@ -200,7 +200,7 @@ def test_orchestrator_aggregates_findings_iocs_and_renders_html(tmp_path: Path):
     html_path = HTMLRenderer().render(report.to_dict(), report_dir)
     html = html_path.read_text(encoding="utf-8")
 
-    assert report.schema_version == "5.5.0"
+    assert report.schema_version == "5.6.0"
     assert "cryptography" in report.sections
     assert "repackaging" in report.sections
     assert "anti_analysis_insights" in report.sections

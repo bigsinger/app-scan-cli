@@ -191,13 +191,13 @@ class NetworkScanner(BaseScanner):
 
     @staticmethod
     def _corpus(ctx: ScanContext) -> list[tuple[str, str]]:
-        corpus = [("classes*.dex", str(value)) for value in filtered_values(ctx, ctx.dex_strings)]
+        corpus = [("DEX 字符串池", str(value)) for value in filtered_values(ctx, ctx.dex_strings)]
         corpus.extend(
             (source, str(value))
             for source, value in zip(ctx.resource_string_sources, ctx.resource_strings)
             if not is_whitelisted(ctx, str(value))
         )
-        corpus.extend(("lib/*.so", str(value)) for value in ctx.native_strings)
+        corpus.extend(("Native 字符串池", str(value)) for value in ctx.native_strings)
         return corpus
 
     @staticmethod

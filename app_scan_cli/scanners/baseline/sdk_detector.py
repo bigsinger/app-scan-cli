@@ -4,9 +4,11 @@ import re
 from typing import Iterable
 
 from app_scan_cli.config.package_whitelist import normalize_package_value
+from app_scan_cli.core.rule_assets import load_rule_list
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
+from app_scan_cli.sdk_rule_io import normalize_rule_payload
 
 
 MATCH_NATIVE = 0
@@ -30,73 +32,8 @@ TYPE_NAMES = {
 }
 MAX_EXAMPLES_PER_SDK = 100
 
-OFFICIAL_SDK_PREFIXES = (
-    "android",
-    "androidx",
-    "com.android",
-    "dalvik",
-    "java",
-    "javax",
-    "kotlin",
-    "kotlinx",
-    "org.jetbrains",
-    "org.intellij",
-    "org.json",
-    "org.w3c",
-    "org.xmlpull",
-    "org.apache.http",
-    "com.google.android.material",
-)
-
-
-BUILTIN_SDK_RULES = [
-    # Signature bypass / repackaging toolkits.
-    {"name": "libSignatureKiller.so", "label": "ApkSignatureKillerEx / MT 去签", "match_type": MATCH_NATIVE, "category": "安全/签名绕过"},
-    {"name": "SignatureKiller", "label": "ApkSignatureKillerEx / MT 去签", "match_type": MATCH_FILE, "category": "安全/签名绕过"},
-    {"name": "ApkSignatureKillerEx", "label": "ApkSignatureKillerEx / MT 去签", "match_type": MATCH_STRING, "category": "安全/签名绕过"},
-    {"name": "github.com/L-JINBIN/ApkSignatureKillerEx", "label": "ApkSignatureKillerEx / MT 去签", "match_type": MATCH_STRING, "category": "安全/签名绕过"},
-    {"name": "PmsHookApplication", "label": "ApkSignatureKiller / PackageManager 签名 Hook", "match_type": MATCH_DEX, "category": "安全/签名绕过"},
-    {"name": "cc.binmt.signature", "label": "ApkSignatureKiller / PackageManager 签名 Hook", "match_type": MATCH_DEX, "category": "安全/签名绕过"},
-    # Hook / instrumentation frameworks frequently embedded by grayware, plugins, or instrumentation builds.
-    {"name": "libsubstrate.so", "label": "Cydia Substrate", "match_type": MATCH_NATIVE, "category": "Hook/注入"},
-    {"name": "MSHookFunction", "label": "Cydia Substrate", "match_type": MATCH_STRING, "category": "Hook/注入"},
-    {"name": "libdobby.so", "label": "Dobby Hook", "match_type": MATCH_NATIVE, "category": "Hook/注入"},
-    {"name": "DobbyHook", "label": "Dobby Hook", "match_type": MATCH_STRING, "category": "Hook/注入"},
-    {"name": "libfrida-gadget.so", "label": "Frida Gadget", "match_type": MATCH_NATIVE, "category": "Hook/注入"},
-    {"name": "frida-gadget", "label": "Frida Gadget", "match_type": MATCH_STRING, "category": "Hook/注入"},
-    {"name": "de.robv.android.xposed", "label": "Xposed API", "match_type": MATCH_DEX, "category": "Hook/注入"},
-    {"name": "com.swift.sandhook", "label": "SandHook", "match_type": MATCH_DEX, "category": "Hook/注入"},
-    {"name": "com.lody.virtual", "label": "VirtualApp", "match_type": MATCH_DEX, "category": "虚拟化/双开"},
-    # China-market mainstream SDKs.
-    {"name": "com.tencent.bugly", "label": "腾讯 Bugly", "match_type": MATCH_DEX, "category": "统计/崩溃"},
-    {"name": "com.umeng", "label": "友盟 SDK", "match_type": MATCH_DEX, "category": "统计/推送"},
-    {"name": "cn.jpush", "label": "极光推送 JPush", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "cn.jiguang", "label": "极光 Jiguang", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "com.getui", "label": "个推 Getui", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "com.huawei.hms", "label": "华为 HMS", "match_type": MATCH_DEX, "category": "系统服务/推送"},
-    {"name": "com.xiaomi.push", "label": "小米 Push", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "com.vivo.push", "label": "vivo Push", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "com.heytap.msp.push", "label": "OPPO/HeyTap Push", "match_type": MATCH_DEX, "category": "推送"},
-    {"name": "com.bytedance.sdk.openadsdk", "label": "穿山甲广告 Pangle", "match_type": MATCH_DEX, "category": "广告"},
-    {"name": "com.qq.e", "label": "腾讯广点通 / 优量汇", "match_type": MATCH_DEX, "category": "广告"},
-    {"name": "com.kwad.sdk", "label": "快手广告 SDK", "match_type": MATCH_DEX, "category": "广告"},
-    {"name": "com.kuaishou.weapon", "label": "快手 Weapon", "match_type": MATCH_DEX, "category": "安全/风控"},
-    {"name": "com.baidu.mobads", "label": "百度移动广告", "match_type": MATCH_DEX, "category": "广告"},
-    {"name": "com.alipay.sdk", "label": "支付宝 SDK", "match_type": MATCH_DEX, "category": "支付"},
-    {"name": "com.tencent.mm.opensdk", "label": "微信 OpenSDK", "match_type": MATCH_DEX, "category": "支付/社交"},
-    {"name": "com.amap.api", "label": "高德地图 AMap", "match_type": MATCH_DEX, "category": "地图"},
-    {"name": "com.baidu.mapapi", "label": "百度地图", "match_type": MATCH_DEX, "category": "地图"},
-    # Common global frameworks/libraries.
-    {"name": "io.flutter", "label": "Flutter", "match_type": MATCH_DEX, "category": "框架"},
-    {"name": "libflutter.so", "label": "Flutter Engine", "match_type": MATCH_NATIVE, "category": "框架"},
-    {"name": "com.facebook.react", "label": "React Native", "match_type": MATCH_DEX, "category": "框架"},
-    {"name": "com.google.firebase", "label": "Firebase", "match_type": MATCH_DEX, "category": "Google/Firebase"},
-    {"name": "com.google.android.gms", "label": "Google Play services", "match_type": MATCH_DEX, "category": "Google/Firebase"},
-    {"name": "okhttp3", "label": "OkHttp", "match_type": MATCH_DEX, "category": "网络"},
-    {"name": "retrofit2", "label": "Retrofit", "match_type": MATCH_DEX, "category": "网络"},
-    {"name": "com.squareup.picasso", "label": "Picasso", "match_type": MATCH_DEX, "category": "图片/媒体"},
-    {"name": "com.bumptech.glide", "label": "Glide", "match_type": MATCH_DEX, "category": "图片/媒体"},
-]
+OFFICIAL_SDK_PREFIXES = tuple(load_rule_list("official_sdk_prefixes.json", "prefixes"))
+BUILTIN_SDK_RULES = normalize_rule_payload({"rules": load_rule_list("builtin_sdk_rules.json", "rules")})
 
 
 class SDKDetectorScanner(BaseScanner):

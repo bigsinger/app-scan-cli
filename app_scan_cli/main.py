@@ -14,10 +14,11 @@ from app_scan_cli.db.migrations import init_database
 from app_scan_cli.db.session import get_connection
 from app_scan_cli.integrations.tool_manager import ToolManager, ToolStatus
 from app_scan_cli.config.package_whitelist import render_default_whitelist_file
+from app_scan_cli.core.rule_assets import load_rule_list
 from app_scan_cli.reports.json_generator import JSONGenerator
 from app_scan_cli.reports.html_renderer import HTMLRenderer
 from app_scan_cli.reports.artifact_writer import ArtifactWriter
-from app_scan_cli.scanners import COMMON_SCANNERS
+from app_scan_cli.scanners import COMMON_SCANNERS, DYNAMIC_SCANNERS
 from app_scan_cli.utils.logging import setup_logger
 
 app = typer.Typer(
@@ -39,6 +40,12 @@ def scan(
     target: str = typer.Argument(..., help="APK/AAB file path"),
     profile: list[str] = typer.Option(["app-recon"], "--profile", help="Profile(s) to use"),
     dynamic: bool = typer.Option(False, "--dynamic", help="Enable dynamic analysis"),
+    dynamic_depth: str = typer.Option(
+        "basic",
+        "--dynamic-depth",
+        help="Dynamic analysis depth: basic, standard, or deep",
+    ),
+    adb_path: Optional[str] = typer.Option(None, "--adb", help="Path to adb executable"),
     output: Optional[str] = typer.Option(None, "--output", "-o", help="Output directory"),
     json_report: bool = typer.Option(True, "--json-report/--no-json-report", help="Generate JSON"),
     html_report: bool = typer.Option(True, "--html/--no-html", help="Generate HTML"),
@@ -81,6 +88,9 @@ def scan(
     if evidence_level not in {"basic", "full"}:
         console.print("[red][ERROR] --evidence-level must be basic or full[/red]")
         raise typer.Exit(2)
+    if dynamic_depth not in {"basic", "standard", "deep"}:
+        console.print("[red][ERROR] --dynamic-depth must be basic, standard, or deep[/red]")
+        raise typer.Exit(2)
 
     console.print(f"[bold green]Scanning:[/bold green] {target_path.name}")
 
@@ -90,11 +100,16 @@ def scan(
     # Register common baseline scanners
     for scanner_cls in COMMON_SCANNERS:
         orch.register_scanner(scanner_cls(), "common")
+    if dynamic:
+        for scanner_cls in DYNAMIC_SCANNERS:
+            orch.register_scanner(scanner_cls(), "dynamic")
 
     # Run scan
     options = {
         "profiles": profile,
         "dynamic": dynamic,
+        "dynamic_depth": dynamic_depth,
+        "adb_path": adb_path,
         "exclude_sections": [],
         "keep_workspace": evidence_level == "full",
         "evidence_level": evidence_level,
@@ -285,33 +300,15 @@ def _sync_sdk_rules(repo, ws, console):
 def _sync_app_type_rules(repo, console):
     """Insert default app type detection rules."""
     rules = [
-        # cheat_tool
-        ("cheat_tool", "file", "assets/inject/", 0, 0.8, "注入器目录"),
-        ("cheat_tool", "file", "libsubstrate.so", 0, 0.9, "Substrate Hook 框架"),
-        ("cheat_tool", "so", "libsubstrate.so", 0, 0.9, "Substrate Hook 框架"),
-        ("cheat_tool", "class", "Lcom/android/speedhack", 0, 0.85, "加速器"),
-        # game
-        ("game", "file", "libunity.so", 0, 0.95, "Unity 引擎"),
-        ("game", "file", "libil2cpp.so", 0, 0.95, "Unity IL2CPP"),
-        ("game", "file", "libcocos2d", 1, 0.85, "Cocos2d 引擎"),
-        # flutter
-        ("flutter", "so", "libflutter.so", 0, 0.95, "Flutter 引擎"),
-        ("flutter", "file", "libflutter.so", 0, 0.95, "Flutter 引擎"),
-        # react_native
-        ("react_native", "so", "libreactnativejnifb.so", 0, 0.85, "React Native"),
-        # xposed
-        ("xposed", "file", "assets/xposed_init", 0, 0.95, "Xposed 插件"),
-        ("xposed", "class", "Lde/robv/android/xposed", 0, 0.9, "Xposed API"),
-        # finance
-        ("finance", "class", "Lokhttp3/CertificatePinner", 0, 0.7, "SSL Pinning"),
-        # ecommerce
-        ("ecommerce", "class", "Lcom/alipay", 0, 0.7, "支付宝支付"),
-        ("ecommerce", "class", "Lcom/tencent/mm/opensdk", 0, 0.7, "微信支付"),
-        # social
-        ("social", "class", "Lio/rong", 0, 0.7, "融云 IM SDK"),
-        ("social", "class", "Lcom/netease/nim", 0, 0.7, "网易云信"),
-        # quickapp
-        ("quickapp", "class", "Lorg/hapjs", 0, 0.8, "快应用"),
+        (
+            str(rule.get("app_type", "")),
+            str(rule.get("target", "")),
+            str(rule.get("pattern", "")),
+            int(rule.get("is_regex", 0)),
+            float(rule.get("weight", 0)),
+            str(rule.get("description", "")),
+        )
+        for rule in load_rule_list("app_type_rules.json", "rules")
     ]
     count = repo.bulk_insert_app_type_rules(rules)
     console.print(f"[green][OK] Inserted {count} app type detection rules[/green]")
@@ -493,7 +490,7 @@ def sdk_rules_export(
     home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
 ):
     """Export SDK rules from local database to JSON."""
-    from app_scan_cli.rules.sdk_rule_io import save_rules_file
+    from app_scan_cli.sdk_rule_io import save_rules_file
     from app_scan_cli.db.repositories import RuleRepository
 
     ws = Workspace(home) if home else _ws_default
@@ -517,7 +514,7 @@ def sdk_rules_import(
     home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
 ):
     """Import SDK rules JSON into local database."""
-    from app_scan_cli.rules.sdk_rule_io import load_rules_file
+    from app_scan_cli.sdk_rule_io import load_rules_file
     from app_scan_cli.db.repositories import RuleRepository
 
     path = Path(input_path)

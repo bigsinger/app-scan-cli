@@ -1,12 +1,105 @@
 from __future__ import annotations
+import re
+
+from app_scan_cli.core.rule_assets import load_rule_file
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
 from app_scan_cli.models.section import ScanSection
-from app_scan_cli.models.finding import Finding
 from app_scan_cli.scanners.base import BaseScanner
 from app_scan_cli.scanners.baseline.whitelist import filtered_values
-from app_scan_cli.rules.packs.packer_rules import detect_packers
+
+
+PACKER_RULES = load_rule_file("packer_rules.json")
+
+
+def detect_packers(files, manifest, dex_strings, native_libs) -> dict:
+    """Detect packers/protectors using root-level JSON rule packs."""
+    shell_rules = PACKER_RULES.get("shell_rules", [])
+    class_shell_rules = PACKER_RULES.get("class_shell_rules", [])
+    regex_rules = PACKER_RULES.get("regex_rules", [])
+    anti_debug_indicators = PACKER_RULES.get("anti_debug_indicators", [])
+    anti_hook_indicators = PACKER_RULES.get("anti_hook_indicators", [])
+
+    file_paths = set()
+    file_names = set()
+    for item in files:
+        name = str(item.get("name", ""))
+        file_paths.add(name.lower())
+        file_names.add(name.split("/")[-1].lower() if "/" in name else name.lower())
+
+    so_names = {str(lib.get("name", "")).lower() for lib in native_libs}
+    detected = {}
+
+    for so_name in so_names:
+        for rule in shell_rules:
+            pattern = str(rule.get("pattern", ""))
+            packer_name = str(rule.get("label", ""))
+            if pattern.lower() in so_name and packer_name:
+                detected.setdefault(packer_name, {"source": f"so:{so_name}", "pattern": pattern})
+                break
+
+    for fp in file_paths:
+        for rule in shell_rules:
+            pattern = str(rule.get("pattern", ""))
+            packer_name = str(rule.get("label", ""))
+            if pattern.lower() in fp and packer_name:
+                detected.setdefault(packer_name, {"source": f"file:{fp}", "pattern": pattern})
+                break
+
+    for fp in file_paths:
+        for rule in regex_rules:
+            pattern = str(rule.get("pattern", ""))
+            packer_name = str(rule.get("label", ""))
+            try:
+                if pattern and packer_name and re.search(pattern, fp):
+                    detected.setdefault(packer_name, {"source": f"regex:{pattern}", "pattern": pattern})
+            except re.error:
+                pass
+
+    basic = manifest.get("basic", {}) if isinstance(manifest, dict) else {}
+    app_class = str(basic.get("application_class", ""))
+    if app_class:
+        for rule in class_shell_rules:
+            class_pattern = str(rule.get("pattern", ""))
+            packer_name = str(rule.get("label", ""))
+            if class_pattern and packer_name and (
+                class_pattern in app_class or class_pattern.replace(".", "/") in app_class
+            ):
+                detected.setdefault(packer_name, {"source": f"manifest:{app_class}", "pattern": class_pattern})
+
+    android_strings_lower = [str(value).lower() for value in dex_strings[:1000]]
+    all_strings_text = " ".join(android_strings_lower)
+    for rule in class_shell_rules:
+        class_pattern = str(rule.get("pattern", ""))
+        packer_name = str(rule.get("label", ""))
+        search = class_pattern.lower().replace(".", "/")
+        if search and packer_name and search in all_strings_text:
+            detected.setdefault(packer_name, {"source": "DEX 字符串池", "pattern": class_pattern})
+
+    anti_debug_found = [
+        str(indicator)
+        for indicator in anti_debug_indicators
+        if str(indicator).lower() in all_strings_text
+    ]
+    anti_hook_found = [
+        str(indicator)
+        for indicator in anti_hook_indicators
+        if str(indicator).lower() in all_strings_text
+    ]
+
+    so_stripped_count = sum(1 for lib in native_libs if int(lib.get("size", 0) or 0) < 50000)
+
+    return {
+        "packers": detected,
+        "packer_list": list(detected.keys()),
+        "anti_debug_indicators": sorted(set(anti_debug_found)),
+        "anti_hook_indicators": sorted(set(anti_hook_found)),
+        "has_anti_debug": bool(anti_debug_found),
+        "has_anti_hook": bool(anti_hook_found),
+        "so_stripped_count": so_stripped_count,
+        "covered_packers": [rule.get("label") for rule in shell_rules + class_shell_rules if rule.get("label")],
+    }
 
 
 class PackerScanner(BaseScanner):
@@ -102,7 +195,7 @@ class PackerScanner(BaseScanner):
                 Evidence(
                     evidence_id=evidence_id,
                     type="dex_string",
-                    source_file="classes*.dex",
+                    source_file="DEX 字符串池",
                     extractor="packer-rules",
                     snippet=", ".join(indicators),
                     matched_pattern="anti_debug",
@@ -121,7 +214,7 @@ class PackerScanner(BaseScanner):
                     rule_id="packer.anti_debug",
                     rule_version="2026.06.25",
                     source="dex",
-                    location=FindingLocation(path="classes*.dex"),
+                    location=FindingLocation(path="DEX 字符串池"),
                     evidence=[evidence_id],
                     recommendation="动态分析时使用隔离设备并准备反调试绕过或日志回退方案。",
                     tags=["anti-debug"],
@@ -135,7 +228,7 @@ class PackerScanner(BaseScanner):
                 Evidence(
                     evidence_id=evidence_id,
                     type="dex_string",
-                    source_file="classes*.dex",
+                    source_file="DEX 字符串池",
                     extractor="packer-rules",
                     snippet=", ".join(indicators),
                     matched_pattern="anti_hook",
@@ -154,7 +247,7 @@ class PackerScanner(BaseScanner):
                     rule_id="packer.anti_hook",
                     rule_version="2026.06.25",
                     source="dex",
-                    location=FindingLocation(path="classes*.dex"),
+                    location=FindingLocation(path="DEX 字符串池"),
                     evidence=[evidence_id],
                     recommendation="动态分析时记录加载链路和 native 检测点，避免仅依赖 Hook 注入。",
                     tags=["anti-hook", "anti-analysis"],

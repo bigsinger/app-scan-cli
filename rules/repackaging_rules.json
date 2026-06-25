@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "description": "Repackaging, signature bypass and embedded payload indicators.",
+  "indicators": [
+    {"rule_id": "repackaging.signature_killer_so", "severity": "critical", "indicator_type": "file", "pattern": "libsignaturekiller.so", "description": "检测到 ApkSignatureKillerEx 的 native 签名绕过库。", "source": "file", "confidence": 0.98, "boundary": false},
+    {"rule_id": "repackaging.signature_killer_project", "severity": "critical", "indicator_type": "string", "pattern": "ApkSignatureKillerEx", "description": "检测到 ApkSignatureKillerEx 项目标识。", "source": "string", "confidence": 0.96, "boundary": false},
+    {"rule_id": "repackaging.signature_killer_url", "severity": "critical", "indicator_type": "url", "pattern": "github.com/L-JINBIN/ApkSignatureKillerEx", "description": "检测到 ApkSignatureKillerEx 项目 URL。", "source": "string", "confidence": 0.98, "boundary": false},
+    {"rule_id": "repackaging.signature_killer_legacy_url", "severity": "high", "indicator_type": "url", "pattern": "github.com/L-JINBIN/ApkSignatureKiller", "description": "检测到 ApkSignatureKiller 项目 URL。", "source": "string", "confidence": 0.92, "boundary": true},
+    {"rule_id": "repackaging.pms_hook_application", "severity": "high", "indicator_type": "class", "pattern": "PmsHookApplication", "description": "检测到通过 Application 注入的 PackageManager 签名 Hook 入口。", "source": "class", "confidence": 0.92, "boundary": false},
+    {"rule_id": "repackaging.binmt_signature_package", "severity": "high", "indicator_type": "class", "pattern": "cc.binmt.signature", "description": "检测到 MT 去签相关包名特征。", "source": "class", "confidence": 0.9, "boundary": false},
+    {"rule_id": "repackaging.embedded_original_apk", "severity": "high", "indicator_type": "file", "pattern": "origin.apk", "description": "检测到疑似被二次打包壳携带的原始 APK。", "source": "file", "confidence": 0.9, "boundary": false},
+    {"rule_id": "repackaging.embedded_original_apk_alt", "severity": "high", "indicator_type": "file", "pattern": "original.apk", "description": "检测到疑似被二次打包壳携带的原始 APK。", "source": "file", "confidence": 0.9, "boundary": false},
+    {"rule_id": "repackaging.signature_api", "severity": "medium", "indicator_type": "api", "pattern": "getPackageInfo", "description": "检测到 PackageManager 包信息查询，需结合 signatures/signingInfo 判断是否签名校验或绕过。", "source": "string", "confidence": 0.55, "boundary": false},
+    {"rule_id": "repackaging.get_signatures_flag", "severity": "medium", "indicator_type": "api", "pattern": "GET_SIGNATURES", "description": "检测到旧版签名查询 flag。", "source": "string", "confidence": 0.62, "boundary": false},
+    {"rule_id": "repackaging.package_info_signatures", "severity": "medium", "indicator_type": "api", "pattern": "PackageInfo.signatures", "description": "检测到旧版 PackageInfo.signatures 字段引用。", "source": "string", "confidence": 0.65, "boundary": false},
+    {"rule_id": "repackaging.pm_signature_class", "severity": "medium", "indicator_type": "api", "pattern": "android.content.pm.Signature", "description": "检测到 Android 签名类引用。", "source": "string", "confidence": 0.62, "boundary": false},
+    {"rule_id": "repackaging.signing_info", "severity": "medium", "indicator_type": "api", "pattern": "signingInfo", "description": "检测到新版签名信息字段引用。", "source": "string", "confidence": 0.55, "boundary": false}
+  ]
+}

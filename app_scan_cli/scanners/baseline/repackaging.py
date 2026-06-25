@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app_scan_cli.core.rule_assets import load_rule_list
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
@@ -25,126 +26,23 @@ class IndicatorRule:
     boundary: bool = False
 
 
-RULES = [
-    IndicatorRule(
-        "repackaging.signature_killer_so",
-        "critical",
-        "file",
-        "libsignaturekiller.so",
-        "检测到 ApkSignatureKillerEx 的 native 签名绕过库。",
-        "file",
-        0.98,
-    ),
-    IndicatorRule(
-        "repackaging.signature_killer_project",
-        "critical",
-        "string",
-        "ApkSignatureKillerEx",
-        "检测到 ApkSignatureKillerEx 项目标识。",
-        "string",
-        0.96,
-    ),
-    IndicatorRule(
-        "repackaging.signature_killer_url",
-        "critical",
-        "url",
-        "github.com/L-JINBIN/ApkSignatureKillerEx",
-        "检测到 ApkSignatureKillerEx 项目 URL。",
-        "string",
-        0.98,
-    ),
-    IndicatorRule(
-        "repackaging.signature_killer_legacy_url",
-        "high",
-        "url",
-        "github.com/L-JINBIN/ApkSignatureKiller",
-        "检测到 ApkSignatureKiller 项目 URL。",
-        "string",
-        0.92,
-        True,
-    ),
-    IndicatorRule(
-        "repackaging.pms_hook_application",
-        "high",
-        "class",
-        "PmsHookApplication",
-        "检测到通过 Application 注入的 PackageManager 签名 Hook 入口。",
-        "class",
-        0.92,
-    ),
-    IndicatorRule(
-        "repackaging.binmt_signature_package",
-        "high",
-        "class",
-        "cc.binmt.signature",
-        "检测到 MT 去签相关包名特征。",
-        "class",
-        0.9,
-    ),
-    IndicatorRule(
-        "repackaging.embedded_original_apk",
-        "high",
-        "file",
-        "origin.apk",
-        "检测到疑似被二次打包壳携带的原始 APK。",
-        "file",
-        0.9,
-    ),
-    IndicatorRule(
-        "repackaging.embedded_original_apk_alt",
-        "high",
-        "file",
-        "original.apk",
-        "检测到疑似被二次打包壳携带的原始 APK。",
-        "file",
-        0.9,
-    ),
-    IndicatorRule(
-        "repackaging.signature_api",
-        "medium",
-        "api",
-        "getPackageInfo",
-        "检测到 PackageManager 包信息查询，需结合 signatures/signingInfo 判断是否签名校验或绕过。",
-        "string",
-        0.55,
-    ),
-    IndicatorRule(
-        "repackaging.get_signatures_flag",
-        "medium",
-        "api",
-        "GET_SIGNATURES",
-        "检测到旧版签名查询 flag。",
-        "string",
-        0.62,
-    ),
-    IndicatorRule(
-        "repackaging.package_info_signatures",
-        "medium",
-        "api",
-        "PackageInfo.signatures",
-        "检测到旧版 PackageInfo.signatures 字段引用。",
-        "string",
-        0.65,
-    ),
-    IndicatorRule(
-        "repackaging.pm_signature_class",
-        "medium",
-        "api",
-        "android.content.pm.Signature",
-        "检测到 Android 签名类引用。",
-        "string",
-        0.62,
-    ),
-    IndicatorRule(
-        "repackaging.signing_info",
-        "medium",
-        "api",
-        "signingInfo",
-        "检测到新版签名信息字段引用。",
-        "string",
-        0.55,
-    ),
-]
+def _load_indicator_rules() -> list[IndicatorRule]:
+    rules = []
+    for raw in load_rule_list("repackaging_rules.json", "indicators"):
+        rules.append(IndicatorRule(
+            rule_id=str(raw.get("rule_id", "")),
+            severity=str(raw.get("severity", "info")),
+            indicator_type=str(raw.get("indicator_type", "")),
+            pattern=str(raw.get("pattern", "")),
+            description=str(raw.get("description", "")),
+            source=str(raw.get("source", "mixed")),
+            confidence=float(raw.get("confidence", 0.85)),
+            boundary=bool(raw.get("boundary", False)),
+        ))
+    return [rule for rule in rules if rule.rule_id and rule.pattern]
+
+
+RULES = _load_indicator_rules()
 
 
 class RepackagingScanner(BaseScanner):

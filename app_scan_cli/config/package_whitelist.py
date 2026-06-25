@@ -6,80 +6,10 @@ from pathlib import Path
 from typing import Iterable
 import re
 
+from app_scan_cli.core.rule_assets import load_rule_list
 
-DEFAULT_PACKAGE_WHITELIST = (
-    # Android / Java / Kotlin official libraries.
-    "android.*",
-    "androidx.*",
-    "com.android.*",
-    "dalvik.*",
-    "java.*",
-    "javax.*",
-    "kotlin.*",
-    "kotlinx.*",
-    "org.jetbrains.*",
-    "org.intellij.*",
-    "org.json.*",
-    "org.w3c.*",
-    "org.xmlpull.*",
-    # Common networking, serialization, crypto, and utility libraries.
-    "okhttp3.*",
-    "okio.*",
-    "retrofit2.*",
-    "io.reactivex.*",
-    "rx.*",
-    "com.squareup.*",
-    "com.google.gson.*",
-    "com.google.common.*",
-    "com.google.protobuf.*",
-    "com.bumptech.glide.*",
-    "org.apache.*",
-    "org.bouncycastle.*",
-    # Google/Firebase/Ads.
-    "com.google.android.gms.*",
-    "com.google.firebase.*",
-    "com.google.ads.*",
-    "com.google.android.exoplayer2.*",
-    # Cross-platform frameworks and telemetry.
-    "io.flutter.*",
-    "com.facebook.react.*",
-    "io.sentry.*",
-    "com.crashlytics.*",
-    "com.adjust.sdk.*",
-    "com.appsflyer.*",
-    "com.onesignal.*",
-    # Mainstream China-market SDKs. Keep these specific to avoid hiding apps
-    # whose own package starts with a large vendor namespace.
-    "com.alipay.sdk.*",
-    "com.tencent.bugly.*",
-    "com.tencent.connect.*",
-    "com.tencent.map.*",
-    "com.tencent.mm.opensdk.*",
-    "com.tencent.mm.sdk.*",
-    "com.tencent.stat.*",
-    "com.umeng.*",
-    "com.ta.utdid2.*",
-    "com.alibaba.fastjson.*",
-    "com.alibaba.sdk.android.*",
-    "com.aliyun.*",
-    "com.baidu.location.*",
-    "com.baidu.mapapi.*",
-    "com.baidu.mobads.*",
-    "com.baidu.mobstat.*",
-    "com.amap.api.*",
-    "cn.jiguang.*",
-    "cn.jpush.*",
-    "com.huawei.hms.*",
-    "com.huawei.agconnect.*",
-    "com.xiaomi.mipush.*",
-    "com.xiaomi.push.*",
-    "com.meizu.cloud.pushsdk.*",
-    "com.vivo.push.*",
-    "com.heytap.msp.push.*",
-    "com.bytedance.sdk.openadsdk.*",
-    "com.pgl.*",
-    "com.kuaishou.weapon.*",
-)
+
+DEFAULT_PACKAGE_WHITELIST = tuple(load_rule_list("default_package_whitelist.json", "patterns"))
 
 
 DESCRIPTOR_RE = re.compile(r"^L(?P<name>[A-Za-z0-9_/$]+);?$")
@@ -214,4 +144,3 @@ def render_default_whitelist_file() -> str:
     ]
     lines.extend(DEFAULT_PACKAGE_WHITELIST)
     return "\n".join(lines) + "\n"
-

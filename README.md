@@ -1,6 +1,6 @@
 # app-scan-cli
 Android App Reconnaissance & Profile Analysis CLI  
-V5.3 — Managed Toolset + Package Whitelist + Full-fidelity HTML Report + Profile Enhancement Pack
+V5.6 — Managed Toolset + Root Rule Packs + Full-fidelity HTML Report + Optional adb Dynamic Analysis
 
 ## Install
 
@@ -26,8 +26,8 @@ app-scan-cli scan sample.apk
 # Scan with an extra package whitelist rule
 app-scan-cli scan sample.apk --whitelist com.vendor.sdk.*
 
-# Scan with profile
-app-scan-cli scan sample.apk --profile cheat-analysis --profile game-security --dynamic
+# Scan with profile and adb dynamic analysis
+app-scan-cli scan sample.apk --profile cheat-analysis --profile game-security --dynamic --dynamic-depth standard
 ```
 
 ## Commands
@@ -46,6 +46,8 @@ assets, secrets, cryptography/encoding, WebView, protection, app type, dynamic
 code loading, command execution, TLS bypass, Native Hook/injection, and privacy
 API indicators. Findings include evidence and remediation guidance.
 
-V5.3 adds package-name whitelist filtering with `*` wildcard support. Built-in
-Android and mainstream SDK prefixes are enabled by default; custom rules live in
-`data/config/package-whitelist.txt` or can be added per scan with `--whitelist`.
+V5.6 keeps built-in rule and feature-library files in the root `rules/`
+directory as flat JSON files. Package-name whitelist filtering supports `*`
+wildcards; built-in Android and mainstream SDK prefixes are enabled by default,
+custom rules live in `data/config/package-whitelist.txt`, and one-off rules can
+be added per scan with `--whitelist`.

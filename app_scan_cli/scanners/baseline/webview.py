@@ -42,7 +42,7 @@ class WebViewScanner(BaseScanner):
             evidence.append(Evidence(
                 evidence_id=evidence_id,
                 type="dex_string",
-                source_file="classes*.dex",
+                source_file="DEX 字符串池",
                 extractor=self.__class__.__name__,
                 snippet=str(js_interface[0])[:240],
                 matched_pattern="addJavascriptInterface",
@@ -55,7 +55,7 @@ class WebViewScanner(BaseScanner):
                 severity="high", category="webview", source="static_dex",
                 rule_id="webview.javascript_interface",
                 rule_version="2026.06.24",
-                location=FindingLocation(file="classes*.dex", path="addJavascriptInterface"),
+                location=FindingLocation(file="DEX 字符串池", path="addJavascriptInterface"),
                 evidence=[evidence_id],
                 recommendation="仅向受信任页面暴露最小化接口，校验来源，并避免在低版本 Android 上暴露敏感能力。",
                 cwe=["CWE-749"],

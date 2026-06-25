@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Iterable
 import re
 
+from app_scan_cli.core.rule_assets import load_rule_list
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
@@ -24,86 +25,23 @@ class CapabilityRule:
     cwe: tuple[str, ...] = ()
 
 
-CAPABILITY_RULES = (
-    CapabilityRule(
-        "code.dynamic_loading",
-        "动态 DEX/代码加载",
-        "dynamic_code_loading",
-        "high",
-        ("DexClassLoader", "InMemoryDexClassLoader", r"\bloadDex\b"),
-        "发现运行时加载 DEX 或内存代码的线索，可能用于插件、热修复，也可能扩大供应链和恶意载荷风险。",
-        "对动态载荷实施签名校验、固定可信来源和版本回滚保护，禁止从可写目录加载未验证代码。",
-        ("CWE-494",),
-    ),
-    CapabilityRule(
-        "code.command_execution",
-        "系统命令执行",
-        "command_execution",
-        "high",
-        (r"Runtime(?:;|\.|/).*?\bexec\b", "ProcessBuilder", "/system/bin/sh", r"\bsu\s+-c\b"),
-        "发现系统命令或 shell 执行入口，需要确认参数是否可被外部输入影响。",
-        "避免拼接 shell 命令；使用结构化 API，并对不可避免的参数实施严格白名单。",
-        ("CWE-78",),
-    ),
-    CapabilityRule(
-        "code.insecure_tls",
-        "TLS 校验绕过",
-        "transport_security",
-        "high",
-        ("ALLOW_ALL_HOSTNAME_VERIFIER", "TrustAll", "SslErrorHandler.proceed", "setHostnameVerifier"),
-        "发现可能放宽证书或主机名校验的实现线索。",
-        "使用系统默认 TrustManager/HostnameVerifier；调试绕过代码不得进入发布构建。",
-        ("CWE-295",),
-    ),
-    CapabilityRule(
-        "code.webview_file_access",
-        "WebView 文件域越权访问",
-        "webview",
-        "high",
-        ("setAllowUniversalAccessFromFileURLs", "setAllowFileAccessFromFileURLs"),
-        "发现 WebView 文件 URL 跨域访问配置，可能扩大本地文件和网络资源攻击面。",
-        "禁用文件 URL 通用访问；使用 WebViewAssetLoader 提供受控本地内容。",
-        ("CWE-749",),
-    ),
-    CapabilityRule(
-        "code.webview_debugging",
-        "WebView 调试能力",
-        "webview",
-        "medium",
-        ("setWebContentsDebuggingEnabled",),
-        "发现 WebView 调试接口调用，需要确认发布版本是否受构建条件保护。",
-        "仅在 debug 构建启用 WebView 调试，并在发布流水线中增加静态检查。",
-        ("CWE-489",),
-    ),
-    CapabilityRule(
-        "code.native_injection_hook",
-        "Native Hook/进程注入",
-        "anti_analysis",
-        "high",
-        ("PTRACE_ATTACH", "/proc/%d/mem", "frida-gadget", "MSHookFunction", "DobbyHook", "inlineHook"),
-        "发现 ptrace、Hook 框架或进程内存访问线索。",
-        "确认是否属于授权安全组件；对非预期注入能力进行移除、签名校验和运行时完整性监控。",
-        ("CWE-829",),
-    ),
-    CapabilityRule(
-        "privacy.device_identifier",
-        "设备标识采集 API",
-        "privacy",
-        "medium",
-        ("getDeviceId", "getImei", "getSubscriberId", "AdvertisingIdClient", "OAID"),
-        "发现设备或广告标识采集 API，需要结合权限、调用时机和隐私政策复核。",
-        "遵循最小必要原则，在取得合法授权后调用，并提供清晰用途说明和退出机制。",
-    ),
-    CapabilityRule(
-        "privacy.clipboard",
-        "剪贴板读取 API",
-        "privacy",
-        "medium",
-        ("getPrimaryClip", "ClipboardManager"),
-        "发现剪贴板访问线索，可能接触用户复制的敏感数据。",
-        "仅在用户主动操作时读取剪贴板，避免后台轮询，并在隐私说明中披露用途。",
-    ),
-)
+def _load_capability_rules() -> tuple[CapabilityRule, ...]:
+    rules = []
+    for raw in load_rule_list("code_security_rules.json", "capabilities"):
+        rules.append(CapabilityRule(
+            rule_id=str(raw.get("rule_id", "")),
+            name=str(raw.get("name", "")),
+            category=str(raw.get("category", "")),
+            severity=str(raw.get("severity", "info")),
+            patterns=tuple(str(value) for value in raw.get("patterns", [])),
+            description=str(raw.get("description", "")),
+            recommendation=str(raw.get("recommendation", "")),
+            cwe=tuple(str(value) for value in raw.get("cwe", [])),
+        ))
+    return tuple(rule for rule in rules if rule.rule_id and rule.patterns)
+
+
+CAPABILITY_RULES = _load_capability_rules()
 
 
 class CodeSecurityScanner(BaseScanner):
@@ -200,7 +138,7 @@ class CodeSecurityScanner(BaseScanner):
     @staticmethod
     def _corpus(ctx: ScanContext) -> Iterable[tuple[str, str]]:
         for value in filtered_values(ctx, ctx.dex_strings):
-            yield "classes*.dex", str(value)
+            yield "DEX 字符串池", str(value)
         for value in filtered_values(ctx, ctx.dex_classes):
             yield "DEX classes", str(value)
         for value in filtered_values(ctx, ctx.dex_methods):
@@ -210,7 +148,7 @@ class CodeSecurityScanner(BaseScanner):
                 continue
             yield source, str(value)
         for value in ctx.native_strings:
-            yield "lib/*.so", str(value)
+            yield "Native 字符串池", str(value)
 
     @staticmethod
     def _snippet(value: str) -> str:

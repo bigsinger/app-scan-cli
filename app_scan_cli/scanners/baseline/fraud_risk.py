@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from app_scan_cli.core.rule_assets import load_rule_dict
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
@@ -9,43 +10,9 @@ from app_scan_cli.models.section import ScanSection
 from app_scan_cli.scanners.base import BaseScanner
 
 
-FINANCE_KEYWORDS = {
-    "stock": "股票/证券",
-    "stocks": "股票/证券",
-    "lantu.stock": "股票/证券业务包名",
-    "证券": "证券",
-    "股票": "股票",
-    "行情": "行情",
-    "交易": "交易",
-    "投资": "投资",
-    "理财": "理财",
-    "充值": "充值",
-    "提现": "提现",
-    "银行卡": "银行卡",
-    "usdt": "虚拟币",
-    "wallet": "钱包",
-}
-
-FRAUD_KEYWORDS = {
-    "客服": "客服导流",
-    "邀请": "邀请/拉新",
-    "邀请码": "邀请/拉新",
-    "返利": "返利",
-    "实名": "实名/KYC",
-    "kyc": "实名/KYC",
-    "otc": "场外交易",
-    "whatsapp": "站外导流",
-    "telegram": "站外导流",
-}
-
-SENSITIVE_COLLECTION_PERMISSIONS = {
-    "android.permission.CAMERA": "摄像头",
-    "android.permission.READ_MEDIA_IMAGES": "读取图片",
-    "android.permission.READ_MEDIA_VIDEO": "读取视频",
-    "android.permission.READ_EXTERNAL_STORAGE": "读取存储",
-    "android.permission.ACCESS_FINE_LOCATION": "精确定位",
-    "android.permission.READ_PHONE_STATE": "设备标识",
-}
+FINANCE_KEYWORDS = load_rule_dict("fraud_risk_rules.json", "finance_keywords")
+FRAUD_KEYWORDS = load_rule_dict("fraud_risk_rules.json", "fraud_keywords")
+SENSITIVE_COLLECTION_PERMISSIONS = load_rule_dict("fraud_risk_rules.json", "sensitive_collection_permissions")
 
 
 class FraudRiskScanner(BaseScanner):
@@ -120,7 +87,7 @@ class FraudRiskScanner(BaseScanner):
                 "severity": "medium",
                 "confidence": 0.62,
                 "score": 12,
-                "evidence": [{"source": "classes*.dex", "value": "WebView/loadUrl/addJavascriptInterface", "label": "Hybrid 能力"}],
+                "evidence": [{"source": "DEX 字符串池", "value": "WebView/loadUrl/addJavascriptInterface", "label": "Hybrid 能力"}],
                 "description": "样本具备 WebView 或远程页面承载能力，涉诈/灰产 App 常用该方式动态切换落地页和规避静态审核。",
             })
 
@@ -167,7 +134,7 @@ class FraudRiskScanner(BaseScanner):
         for value in list(ctx.dex_strings)[:20_000]:
             text = str(value)
             if text:
-                haystacks.append({"source": "classes*.dex", "value": text})
+                haystacks.append({"source": "DEX 字符串池", "value": text})
         for value in list(ctx.resource_strings)[:2_000]:
             text = str(value)
             if text:

@@ -17,6 +17,7 @@ from app_scan_cli.scanners.baseline.webview import WebViewScanner
 from app_scan_cli.scanners.baseline.app_type import AppTypeScanner
 from app_scan_cli.scanners.baseline.code_security import CodeSecurityScanner
 from app_scan_cli.scanners.baseline.fraud_risk import FraudRiskScanner
+from app_scan_cli.scanners.dynamic import AdbDynamicScanner
 
 COMMON_SCANNERS = [
     BasicInfoScanner,
@@ -36,4 +37,8 @@ COMMON_SCANNERS = [
     AppTypeScanner,
     CodeSecurityScanner,
     FraudRiskScanner,
+]
+
+DYNAMIC_SCANNERS = [
+    AdbDynamicScanner,
 ]

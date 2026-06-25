@@ -1,2 +1,2 @@
 """app-scan-cli: Android App Reconnaissance & Profile Analysis CLI."""
-__version__ = "5.5.0"
+__version__ = "5.6.0"

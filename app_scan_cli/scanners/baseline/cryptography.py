@@ -7,6 +7,7 @@ import base64
 import binascii
 import re
 
+from app_scan_cli.core.rule_assets import load_rule_list
 from app_scan_cli.models.common import ScanContext
 from app_scan_cli.models.evidence import Evidence
 from app_scan_cli.models.finding import Finding, FindingLocation
@@ -15,27 +16,7 @@ from app_scan_cli.scanners.base import BaseScanner
 from app_scan_cli.scanners.baseline.whitelist import filtered_values, is_whitelisted
 
 
-ALGORITHM_RULES = (
-    ("AES", "对称加密", r"\bAES\b|AES/(?:ECB|CBC|CTR|GCM|CCM|CFB|OFB)"),
-    ("DES", "传统对称加密", r"(?-i:\bDES\b|DES/(?:ECB|CBC|CFB|OFB))"),
-    ("3DES/DESede", "传统对称加密", r"(?-i:\b(?:3DES|TripleDES|DESede)\b)"),
-    ("RSA", "非对称加密", r"\bRSA\b|RSA/(?:ECB|NONE)"),
-    ("ECC/ECDSA/ECDH", "椭圆曲线", r"\b(?:ECIES|ECDSA|ECDH|secp256r1|secp256k1)\b"),
-    ("ChaCha20/Poly1305", "现代对称加密", r"\b(?:ChaCha20|Poly1305)\b"),
-    ("Blowfish", "传统对称加密", r"\bBlowfish\b"),
-    ("RC4/ARCFOUR", "传统流加密", r"\b(?:RC4|ARCFOUR)\b"),
-    ("SM2", "国密非对称加密", r"\bSM2\b"),
-    ("SM3", "国密摘要", r"\bSM3\b"),
-    ("SM4", "国密对称加密", r"\bSM4\b"),
-    ("HMAC", "消息认证", r"\bHmac(?:MD5|SHA1|SHA224|SHA256|SHA384|SHA512)\b|\bHMAC\b"),
-    ("PBKDF2", "口令派生", r"\bPBKDF2WithHmac\w+\b|\bPBKDF2\b"),
-    ("HKDF", "密钥派生", r"\bHKDF\b"),
-    ("scrypt/Argon2", "口令派生", r"\b(?:scrypt|Argon2(?:id|i|d)?)\b"),
-    ("MD5", "消息摘要", r"\bMD5\b"),
-    ("SHA-1", "消息摘要", r"\bSHA-?1\b"),
-    ("SHA-2", "消息摘要", r"\bSHA-?(?:224|256|384|512)\b"),
-    ("Android Keystore", "密钥存储", r"AndroidKeyStore|KeyGenParameterSpec|KeyProperties"),
-)
+ALGORITHM_RULES = load_rule_list("cryptography_rules.json", "algorithms")
 
 TRANSFORMATION_PATTERN = re.compile(
     r"\b(?:AES|DESede|DES|RSA|ChaCha20|SM4)/(?:ECB|CBC|CTR|GCM|CCM|CFB|OFB|NONE)"
@@ -47,72 +28,7 @@ HEX_PATTERN = re.compile(r"^(?:[0-9A-Fa-f]{2}){16,}$")
 JWT_PATTERN = re.compile(r"^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
 
 
-WEAK_RULES = (
-    {
-        "rule_id": "crypto.aes_default_ecb",
-        "pattern": r'Cipher\.getInstance\(\s*["\']AES["\']\s*\)',
-        "title": "AES 未指定工作模式，可能默认使用 ECB",
-        "severity": "high",
-        "cwe": ["CWE-327"],
-        "recommendation": "显式使用带认证的 AES/GCM/NoPadding，并为每次加密生成唯一 nonce。",
-    },
-    {
-        "rule_id": "crypto.ecb_mode",
-        "pattern": r"\b(?:AES|DESede|DES)/ECB(?:/|$)",
-        "title": "发现弱分组模式 ECB",
-        "severity": "high",
-        "cwe": ["CWE-327"],
-        "recommendation": "使用 AES-GCM 或 ChaCha20-Poly1305 等带认证的加密模式。",
-    },
-    {
-        "rule_id": "crypto.legacy_des",
-        "pattern": r"(?-i:\b(?:DES|DESede|3DES|TripleDES)(?:/|\b))",
-        "title": "发现 DES/3DES 等传统加密算法",
-        "severity": "high",
-        "cwe": ["CWE-327"],
-        "recommendation": "迁移到 AES-128/256-GCM 或 ChaCha20-Poly1305。",
-    },
-    {
-        "rule_id": "crypto.legacy_rc4",
-        "pattern": r"\b(?:RC4|ARCFOUR)\b",
-        "title": "发现 RC4/ARCFOUR 弱流加密",
-        "severity": "high",
-        "cwe": ["CWE-327"],
-        "recommendation": "停止使用 RC4，改用现代带认证加密算法。",
-    },
-    {
-        "rule_id": "crypto.rsa_no_oaep",
-        "pattern": r"\bRSA/(?:ECB|NONE)/(?:NoPadding|PKCS1Padding)\b",
-        "title": "RSA 未使用 OAEP 填充",
-        "severity": "high",
-        "cwe": ["CWE-780"],
-        "recommendation": "新代码使用 RSA/ECB/OAEPWithSHA-256AndMGF1Padding，并限制 RSA 仅用于封装随机密钥。",
-    },
-    {
-        "rule_id": "crypto.weak_digest_md5",
-        "pattern": r"\bMD5\b",
-        "title": "发现 MD5 弱摘要算法",
-        "severity": "medium",
-        "cwe": ["CWE-328"],
-        "recommendation": "安全完整性场景使用 SHA-256/384；密码存储使用 Argon2id、scrypt 或 PBKDF2。",
-    },
-    {
-        "rule_id": "crypto.weak_digest_sha1",
-        "pattern": r"\bSHA-?1\b",
-        "title": "发现 SHA-1 弱摘要算法",
-        "severity": "medium",
-        "cwe": ["CWE-328"],
-        "recommendation": "安全完整性场景迁移到 SHA-256 或更强算法。",
-    },
-    {
-        "rule_id": "crypto.hardcoded_key_material",
-        "pattern": r"(?i)\b(?:secret|crypto_?key|aes_?key|iv|salt)\b\s*[:=]\s*[\"']?[A-Za-z0-9+/=_-]{8,}",
-        "title": "发现疑似硬编码密钥、IV 或盐值",
-        "severity": "high",
-        "cwe": ["CWE-321"],
-        "recommendation": "不要在客户端硬编码长期密钥；使用 Android Keystore、随机 IV/盐值和服务端短期凭据。",
-    },
-)
+WEAK_RULES = load_rule_list("cryptography_rules.json", "weak_rules")
 
 
 class CryptographyScanner(BaseScanner):
@@ -124,7 +40,10 @@ class CryptographyScanner(BaseScanner):
         algorithms: dict[str, dict] = {}
         transformations = set()
 
-        for name, family, pattern in ALGORITHM_RULES:
+        for rule in ALGORITHM_RULES:
+            name = str(rule.get("name", ""))
+            family = str(rule.get("family", ""))
+            pattern = str(rule.get("pattern", ""))
             regex = re.compile(pattern, re.IGNORECASE)
             matches = []
             sources = set()
@@ -284,7 +203,7 @@ class CryptographyScanner(BaseScanner):
     @staticmethod
     def _corpus(ctx: ScanContext) -> Iterable[tuple[str, str]]:
         for value in filtered_values(ctx, ctx.dex_strings):
-            yield "classes*.dex", str(value)
+            yield "DEX 字符串池", str(value)
         for value in filtered_values(ctx, ctx.dex_classes):
             yield "DEX classes", str(value)
         for value in filtered_values(ctx, ctx.dex_methods):
@@ -294,7 +213,7 @@ class CryptographyScanner(BaseScanner):
                 continue
             yield source, str(value)
         for value in ctx.native_strings:
-            yield "lib/*.so", str(value)
+            yield "Native 字符串池", str(value)
 
     @staticmethod
     def _decode_base64(value: str) -> bytes | None:

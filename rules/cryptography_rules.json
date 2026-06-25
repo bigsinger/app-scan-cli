@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "description": "Cryptography algorithm and weak configuration signatures.",
+  "algorithms": [
+    {"name": "AES", "family": "对称加密", "pattern": "\\bAES\\b|AES/(?:ECB|CBC|CTR|GCM|CCM|CFB|OFB)"},
+    {"name": "DES", "family": "传统对称加密", "pattern": "(?-i:\\bDES\\b|DES/(?:ECB|CBC|CFB|OFB))"},
+    {"name": "3DES/DESede", "family": "传统对称加密", "pattern": "(?-i:\\b(?:3DES|TripleDES|DESede)\\b)"},
+    {"name": "RSA", "family": "非对称加密", "pattern": "\\bRSA\\b|RSA/(?:ECB|NONE)"},
+    {"name": "ECC/ECDSA/ECDH", "family": "椭圆曲线", "pattern": "\\b(?:ECIES|ECDSA|ECDH|secp256r1|secp256k1)\\b"},
+    {"name": "ChaCha20/Poly1305", "family": "现代对称加密", "pattern": "\\b(?:ChaCha20|Poly1305)\\b"},
+    {"name": "Blowfish", "family": "传统对称加密", "pattern": "\\bBlowfish\\b"},
+    {"name": "RC4/ARCFOUR", "family": "传统流加密", "pattern": "\\b(?:RC4|ARCFOUR)\\b"},
+    {"name": "SM2", "family": "国密非对称加密", "pattern": "\\bSM2\\b"},
+    {"name": "SM3", "family": "国密摘要", "pattern": "\\bSM3\\b"},
+    {"name": "SM4", "family": "国密对称加密", "pattern": "\\bSM4\\b"},
+    {"name": "HMAC", "family": "消息认证", "pattern": "\\bHmac(?:MD5|SHA1|SHA224|SHA256|SHA384|SHA512)\\b|\\bHMAC\\b"},
+    {"name": "PBKDF2", "family": "口令派生", "pattern": "\\bPBKDF2WithHmac\\w+\\b|\\bPBKDF2\\b"},
+    {"name": "HKDF", "family": "密钥派生", "pattern": "\\bHKDF\\b"},
+    {"name": "scrypt/Argon2", "family": "口令派生", "pattern": "\\b(?:scrypt|Argon2(?:id|i|d)?)\\b"},
+    {"name": "MD5", "family": "消息摘要", "pattern": "\\bMD5\\b"},
+    {"name": "SHA-1", "family": "消息摘要", "pattern": "\\bSHA-?1\\b"},
+    {"name": "SHA-2", "family": "消息摘要", "pattern": "\\bSHA-?(?:224|256|384|512)\\b"},
+    {"name": "Android Keystore", "family": "密钥存储", "pattern": "AndroidKeyStore|KeyGenParameterSpec|KeyProperties"}
+  ],
+  "weak_rules": [
+    {"rule_id": "crypto.aes_default_ecb", "pattern": "Cipher\\.getInstance\\(\\s*[\"']AES[\"']\\s*\\)", "title": "AES 未指定工作模式，可能默认使用 ECB", "severity": "high", "cwe": ["CWE-327"], "recommendation": "显式使用带认证的 AES/GCM/NoPadding，并为每次加密生成唯一 nonce。"},
+    {"rule_id": "crypto.ecb_mode", "pattern": "\\b(?:AES|DESede|DES)/ECB(?:/|$)", "title": "发现弱分组模式 ECB", "severity": "high", "cwe": ["CWE-327"], "recommendation": "使用 AES-GCM 或 ChaCha20-Poly1305 等带认证的加密模式。"},
+    {"rule_id": "crypto.legacy_des", "pattern": "(?-i:\\b(?:DES|DESede|3DES|TripleDES)(?:/|\\b))", "title": "发现 DES/3DES 等传统加密算法", "severity": "high", "cwe": ["CWE-327"], "recommendation": "迁移到 AES-128/256-GCM 或 ChaCha20-Poly1305。"},
+    {"rule_id": "crypto.legacy_rc4", "pattern": "\\b(?:RC4|ARCFOUR)\\b", "title": "发现 RC4/ARCFOUR 弱流加密", "severity": "high", "cwe": ["CWE-327"], "recommendation": "停止使用 RC4，改用现代带认证加密算法。"},
+    {"rule_id": "crypto.rsa_no_oaep", "pattern": "\\bRSA/(?:ECB|NONE)/(?:NoPadding|PKCS1Padding)\\b", "title": "RSA 未使用 OAEP 填充", "severity": "high", "cwe": ["CWE-780"], "recommendation": "新代码使用 RSA/ECB/OAEPWithSHA-256AndMGF1Padding，并限制 RSA 仅用于封装随机密钥。"},
+    {"rule_id": "crypto.weak_digest_md5", "pattern": "\\bMD5\\b", "title": "发现 MD5 弱摘要算法", "severity": "medium", "cwe": ["CWE-328"], "recommendation": "安全完整性场景使用 SHA-256/384；密码存储使用 Argon2id、scrypt 或 PBKDF2。"},
+    {"rule_id": "crypto.weak_digest_sha1", "pattern": "\\bSHA-?1\\b", "title": "发现 SHA-1 弱摘要算法", "severity": "medium", "cwe": ["CWE-328"], "recommendation": "安全完整性场景迁移到 SHA-256 或更强算法。"},
+    {"rule_id": "crypto.hardcoded_key_material", "pattern": "(?i)\\b(?:secret|crypto_?key|aes_?key|iv|salt)\\b\\s*[:=]\\s*[\"']?[A-Za-z0-9+/=_-]{8,}", "title": "发现疑似硬编码密钥、IV 或盐值", "severity": "high", "cwe": ["CWE-321"], "recommendation": "不要在客户端硬编码长期密钥；使用 Android Keystore、随机 IV/盐值和服务端短期凭据。"}
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>app-scan-cli V5.5 报告原型 — 图标签名增强 + SDK 聚合 + 反侦察与涉诈洞察</title>
+<title>app-scan-cli V5.6 报告原型 — 规则集中管理 + 动态分析增强</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark;--bg:#0f172a;--panel:#172033;--panel2:#1f2a3d;--panel3:#111827;--border:#334155;--text:#e5edf7;--heading:#f8fafc;--muted:#9fb0c8;--accent:#14b8a6;--danger:#fb7185;--high:#fb923c;--med:#facc15;--low:#4ade80;--info:#60a5fa;--link:#67e8f9}
@@ -16,7 +16,7 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
 <button class="btn theme-toggle-fixed" onclick="toggleTheme()">切换亮色</button>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand">🔍 app-scan-cli V5.5</div>
+    <div class="brand">🔍 app-scan-cli V5.6</div>
     <div class="subtitle">图标签名增强 · SDK 聚合 · 反侦察与涉诈洞察</div>
     <nav class="nav">
       <div class="nav-title">扫描总览</div>
@@ -38,7 +38,7 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
   <main class="main">
     <header class="header" id="overview">
       <div class="headrow"><div class="appicon">🎭</div><div>
-      <h1>app-scan-cli 侦察画像报告 <span class="pill">V5.5 Prototype</span></h1>
+      <h1>app-scan-cli 侦察画像报告 <span class="pill">V5.6 Prototype</span></h1>
       <div class="meta">
         <span>应用：示例样本</span>
         <span>包名：<strong class="mono">com.example.app</strong></span>
@@ -162,9 +162,9 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
         <div class="section-body">
           <div class="chips"><span class="pill">域名 (72)</span><span class="chip">IP 地址 (18)</span><span class="chip">URL (31)</span><span class="chip">HTTP / 内网 (7)</span></div>
           <table><tr><th>值</th><th>来源</th><th>分类/风险</th></tr>
-            <tr><td class="mono">10.0.2.2</td><td>classes*.dex</td><td><span class="sev high">内网 IP</span></td></tr>
+            <tr><td class="mono">10.0.2.2</td><td>DEX 字符串池</td><td><span class="sev high">内网 IP</span></td></tr>
             <tr><td class="mono">http://debug.example.local/api</td><td>assets/config.json</td><td><span class="sev medium">HTTP URL</span></td></tr>
-            <tr><td class="mono">api.example.com</td><td>classes*.dex</td><td><span class="sev info">外网域名</span></td></tr>
+            <tr><td class="mono">api.example.com</td><td>DEX 字符串池</td><td><span class="sev info">外网域名</span></td></tr>
           </table>
           <div class="note">已过滤包名、系统属性、共享库文件名等伪域名；检测项直接在报告中展示。</div>
         </div>
@@ -174,7 +174,7 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
         <div class="section-head"><h2>加解密算法与编码识别</h2><span class="pill">按类型排序</span></div>
         <div class="section-body">
           <table><tr><th>类型</th><th>长度</th><th>来源</th><th>置信度</th><th>参考明文</th><th>原始值</th></tr>
-            <tr><td>Base64</td><td>32</td><td>classes*.dex</td><td>94%</td><td class="mono">alice:secret_password</td><td class="mono">YWxpY2U6c2VjcmV0X3Bhc3N3b3Jk</td></tr>
+            <tr><td>Base64</td><td>32</td><td>DEX 字符串池</td><td>94%</td><td class="mono">alice:secret_password</td><td class="mono">YWxpY2U6c2VjcmV0X3Bhc3N3b3Jk</td></tr>
             <tr><td>Hex</td><td>32</td><td>assets/config.json</td><td>92%</td><td class="mono">—</td><td class="mono">0123456789abcdef0123456789abcdef</td></tr>
           </table>
           <div class="note">“参考明文”只是静态尝试解码，不代表业务解密结论。</div>
@@ -185,7 +185,7 @@ a{color:var(--link)}.layout{display:grid;grid-template-columns:280px 1fr;min-hei
         <div class="section-head"><h2>明文字符串 / 敏感信息</h2><span class="pill">全部可疑项展示</span></div>
         <div class="section-body">
           <table><tr><th>类型</th><th>等级</th><th>来源</th><th>原始内容</th></tr>
-            <tr><td>API Key / Token</td><td><span class="sev high">high</span></td><td>classes*.dex</td><td class="mono">api_key=ak_live_12ab34567890efgh89cd</td></tr>
+            <tr><td>API Key / Token</td><td><span class="sev high">high</span></td><td>DEX 字符串池</td><td class="mono">api_key=ak_live_12ab34567890efgh89cd</td></tr>
             <tr><td>Internal / Debug</td><td><span class="sev medium">medium</span></td><td>assets/config.json</td><td class="mono">debug.api=http://debug.example.local/api</td></tr>
           </table>
           <div class="note">所有检测值原样展示；全量字符串仍通过 <a href="attachments/strings.txt">attachments/strings.txt</a> 提供。</div>

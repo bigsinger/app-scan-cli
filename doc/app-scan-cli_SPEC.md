@@ -1,6 +1,6 @@
-# app-scan-cli SPEC v5.5：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
+# app-scan-cli SPEC v5.6：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
 
-> **版本**：v5.5.0
+> **版本**：v5.6.0
 > **项目名称**：`app-scan-cli`  
 > **定位**：面向 APK / AAB / APKS / XAPK / APKM 的本地优先安卓 App 侦察画像、风险线索归因、专题 Profile 分析 CLI  
 > **核心原则**：**通用基线必扫，Profile 只做追加、加权、编排、解释，不替代通用检测**  
@@ -14,7 +14,7 @@
 
 ## 0. 文档目标
 
-本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.5 在 V5.4 的 App 图标、签名绕过和报告增强基础上，继续修复图标/签名采集，新增 SDK 规则编辑器、SDK 聚合降噪、异常结构/反侦察洞察和涉诈/灰产风险画像。
+本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.6 在 V5.5 的图标/签名、SDK 聚合、异常结构洞察和涉诈画像基础上，继续完成规则/特征库根目录集中管理、adb 动态分析接入，以及报告原始值展示约束固化。
 
 1. 报告目录必须支持二级、三级层级，便于查看完整扫描结构。
 2. 通用基线扫描必须足够丰富，不得因选择 Profile 而丢失基础维度。
@@ -23,7 +23,16 @@
 5. 外挂分析、游戏安全、隐私合规、金融、电商、社交、直播、Hybrid、SDK 供应链等常见 Profile 必须有明确侧重点。
 6. 每个风险或线索必须输出统一 `Finding`，并提供证据链 `Evidence`、置信度、规则 ID、来源位置、建议。
 
-### 0.1 V5.5 变更摘要
+### 0.1 V5.6 变更摘要
+
+- 规则与特征库集中到根目录 `rules/`，仅保留平铺 JSON 规则文件；包内不再保留散落规则数据文件。
+- 默认白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像、AppType 规则均从 `rules/*.json` 加载。
+- `scan` 新增 `--dynamic-depth basic|standard|deep` 和 `--adb`，`--dynamic` 显式启用时通过 adb 安装、启动、采集进程、logcat、网络快照和 dumpsys。
+- HTML 报告新增“动态分析 / adb 运行时采集”版块，动态日志、网络快照和 dumpsys 使用相对路径附件。
+- 报告来源名移除旧版带星号语义，改为 `DEX 字符串池`、`Native 字符串池`，避免被理解为文件名脱敏。
+- 新增 `doc/开发规范与验收标准.md`，将当前检测方法、报告展示和验收命令固化为后续变更基线。
+
+### 0.2 V5.5 变更摘要
 
 - App 图标解析优先使用 `aapt2 dump badging` 的 `application-icon-*`，并过滤 1×1/极小占位图；解决 manifest 指向占位图但实际图标在其他资源路径的问题。
 - 签名解析增强 apksigner 输出，报告展示整体验证状态、V1/V2/V3/V3.1/V4、签名者数量、证书 SHA-256/SHA-1/MD5、公钥 SHA-256、key 算法/位数和失败原因。
@@ -33,7 +42,7 @@
 - 新增本地单页 HTML SDK 规则编辑器，配套 `sdk-rules editor/export/import` 命令，功能模块与扫描流程解耦。
 - HTML 报告主题切换按钮固定在右上角，默认暗色主题。
 
-### 0.2 V5.4 变更摘要
+### 0.3 V5.4 变更摘要
 
 - 基本信息与报告头部新增 App 图标展示；图标从 Manifest / resources / res/mipmap / res/drawable 静态提取，并作为 `assets/app-icon.*` 相对路径附件交付。
 - 所有文件大小展示统一格式：不足 KB 使用 B，不足 MB 使用 KB，不足 GB 使用 MB，超过或等于 GB 使用 GB。
@@ -44,7 +53,7 @@
 - 文件清单对超高文件数量样本输出异常结构 Finding，用于识别拖慢静态分析或隐藏载荷的反侦察线索。
 - 新增 `doc/维护文档.md`，说明版本发布、规则维护、SDK 规则录入入口候选方案、扫描验证和恶意样本处理边界。
 
-### 0.3 V5.3 变更摘要
+### 0.4 V5.3 变更摘要
 
 - 新增包名白名单机制：内置 Android 官方库与主流三方 SDK 前缀，支持 `*` 通配符、配置文件和 CLI 追加规则；命中白名单的 DEX 类/方法跳过风险、敏感、网络和代码能力检测。
 - `init` 会生成 `data/config/package-whitelist.txt`，用户可以按行追加包名规则；扫描报告展示白名单规则数量和跳过统计。
@@ -200,7 +209,7 @@ reports/<scan_id>/
 
 ```json
 {
-  "schema_version": "5.5.0",
+  "schema_version": "5.6.0",
   "meta": {},
   "target": {},
   "scan_plan": {},
@@ -362,6 +371,7 @@ src/app_scan_cli/
 │   ├── baseline/
 │   ├── profile/
 │   └── dynamic/
+│       └── adb_dynamic.py
 ├── profiles/
 │   ├── registry.py
 │   ├── resolver.py
@@ -379,12 +389,7 @@ src/app_scan_cli/
 │   │   ├── hybrid_webview.yaml
 │   │   └── sdk_supply_chain.yaml
 │   └── summaries/
-├── rules/
-│   ├── engine.py
-│   ├── matcher.py
-│   ├── loader.py
-│   ├── packs/
-│   └── schemas.py
+├── sdk_rule_io.py
 ├── models/
 │   ├── report.py
 │   ├── finding.py
@@ -402,11 +407,6 @@ src/app_scan_cli/
 │   ├── json_generator.py
 │   ├── html_renderer.py
 │   └── templates/report.html.j2
-├── dynamic/
-│   ├── adb_client.py
-│   ├── device.py
-│   ├── collectors/
-│   └── frida_optional.py
 ├── integrations/
 │   ├── aapt2.py
 │   ├── apksigner.py
@@ -420,6 +420,16 @@ src/app_scan_cli/
     ├── logging.py
     ├── json_util.py
     └── time.py
+rules/
+├── default_package_whitelist.json
+├── official_sdk_prefixes.json
+├── builtin_sdk_rules.json
+├── packer_rules.json
+├── cryptography_rules.json
+├── code_security_rules.json
+├── repackaging_rules.json
+├── fraud_risk_rules.json
+└── app_type_rules.json
 ```
 
 ### 5.2 扫描上下文模型
@@ -540,7 +550,7 @@ class ScanContext:
 
 ## 7. 通用基线扫描体系
 
-通用基线是所有 Profile 的公共基础，必须默认执行。V5.5 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、加固、异常结构、二次打包、网络、加解密、敏感信息、WebView、保护、App 类型、代码安全能力和涉诈/灰产风险画像等维度，并加强报告可复核性、白名单降噪能力、SDK 聚合降噪和对反分析样本的静态识别。
+通用基线是所有 Profile 的公共基础，必须默认执行。V5.6 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、加固、异常结构、二次打包、网络、加解密、敏感信息、WebView、保护、App 类型、代码安全能力和涉诈/灰产风险画像等维度，并加强报告可复核性、白名单降噪能力、SDK 聚合降噪、动态分析和对反分析样本的识别。
 
 ### 7.1 基础身份画像 `basic_identity`
 
@@ -790,7 +800,7 @@ class ScanContext:
 | 类型 | 示例 |
 |---|---|
 | DEX | classes.dex, classes2.dex |
-| Native | lib/*.so |
+| Native | Native 字符串池 |
 | 配置 | json, xml, properties, ini, txt |
 | 脚本 | lua, js, mrpa, atc, py |
 | 证书 | cer, pem, crt, bks, jks, p12 |
@@ -1142,7 +1152,7 @@ python -m app_scan_cli.main sdk-rules import sdk-rules.json --clear
 ```yaml
 profile_id: cheat-analysis
 name: 外挂 / 修改器 / 破解包分析
-version: 5.5.0
+version: 5.6.0
 description: 面向游戏外挂、破解包、辅助工具、脚本自动化样本的专题分析 Profile。
 base_required: true
 app_type_hints:
@@ -1510,7 +1520,7 @@ Profile 特别 Finding：
 |---|---|---|
 | basic | 安装、启动、进程、logcat 摘要 | adb |
 | standard | basic + 网络连接 + 文件变化 + dumpsys | adb |
-| deep | standard + maps + strace + 可选 Frida 检测 | adb + 可选 root/调试环境 |
+| deep | standard + run-as 文件快照；后续扩展 maps / strace / Frida | adb + 可选 root/调试环境 |
 
 ### 11.2 动态采集器
 
@@ -1519,9 +1529,9 @@ Profile 特别 Finding：
 | `running_app` | 包名、PID、进程、Activity 栈 |
 | `logcat` | 关键日志、异常、URL、SDK 初始化 |
 | `network` | 连接域名/IP/端口、DNS、HTTP 明文线索 |
-| `filesystem` | 新增文件、缓存、脚本下载、动态 dex/so |
-| `maps` | 已加载 SO、匿名映射、frida/substrate 线索 |
-| `strace` | ptrace、openat、connect、mprotect、dlopen 等 syscall |
+| `filesystem` | run-as 可访问文件、缓存、脚本下载、动态 dex/so；失败时保留原始错误 |
+| `maps` | 已加载 SO、匿名映射、frida/substrate 线索；后续 deep 能力 |
+| `strace` | ptrace、openat、connect、mprotect、dlopen 等 syscall；后续 deep 能力 |
 | `dumpsys` | 权限、服务、窗口、无障碍、通知、网络 |
 
 ### 11.3 安全边界
@@ -1535,6 +1545,16 @@ Profile 特别 Finding：
 ---
 
 ## 12. 规则库设计
+
+### 12.0 根目录规则文件约束
+
+V5.6 当前实现采用“根目录平铺规则 JSON + 本地数据库 SDK 规则”的组合：
+
+- 根目录 `rules/` 只允许放规则/特征库 JSON 文件，不放 Python 代码、缓存、工具、报告或子目录。
+- 扫描器通过 `app_scan_cli/core/rule_assets.py` 加载 `rules/*.json`，不得在扫描器中继续堆放大块内置规则常量。
+- 当前根目录规则文件包括默认包名白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像和 AppType。
+- SDK 规则编辑器导出的用户规则仍通过 `sdk-rules import` 导入本地数据库；根目录内置规则和数据库扩展规则合并执行。
+- 规则改动必须同步更新 `doc/维护文档.md`、`doc/使用说明.md` 或本 SPEC 中对应说明，并补充至少一次扫描或单元测试验证。
 
 ### 12.1 规则表总览
 
@@ -1920,7 +1940,7 @@ tests/fixtures/
 4. Finding/Evidence 模型。
 5. Profile 机制基础版。
 6. `app-recon`、`cheat-analysis`、`privacy-compliance` 三个 Profile。
-7. JSON + HTML V5.5 报告；检测结果项在 HTML 中直接展示，只有全量字符串等大体量原始集合使用相对路径附件。
+7. JSON + HTML V5.6 报告；检测结果项在 HTML 中直接展示，只有全量字符串、动态日志、dumpsys 等大体量原始集合使用相对路径附件。
 8. 测试样本与验收。
 
 ### 18.2 P1
@@ -1961,9 +1981,9 @@ tests/fixtures/
 
 ---
 
-## 20. V5.5 设计结论
+## 20. V5.6 设计结论
 
-V5.5 的核心是：
+V5.6 的核心是：
 
 ```text
 完整通用基线能力

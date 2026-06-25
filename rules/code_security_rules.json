@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "description": "Static code capability and risk signatures.",
+  "capabilities": [
+    {"rule_id": "code.dynamic_loading", "name": "动态 DEX/代码加载", "category": "dynamic_code_loading", "severity": "high", "patterns": ["DexClassLoader", "InMemoryDexClassLoader", "\\bloadDex\\b"], "description": "发现运行时加载 DEX 或内存代码的线索，可能用于插件、热修复，也可能扩大供应链和恶意载荷风险。", "recommendation": "对动态载荷实施签名校验、固定可信来源和版本回滚保护，禁止从可写目录加载未验证代码。", "cwe": ["CWE-494"]},
+    {"rule_id": "code.command_execution", "name": "系统命令执行", "category": "command_execution", "severity": "high", "patterns": ["Runtime(?:;|\\.|/).*?\\bexec\\b", "ProcessBuilder", "/system/bin/sh", "\\bsu\\s+-c\\b"], "description": "发现系统命令或 shell 执行入口，需要确认参数是否可被外部输入影响。", "recommendation": "避免拼接 shell 命令；使用结构化 API，并对不可避免的参数实施严格白名单。", "cwe": ["CWE-78"]},
+    {"rule_id": "code.insecure_tls", "name": "TLS 校验绕过", "category": "transport_security", "severity": "high", "patterns": ["ALLOW_ALL_HOSTNAME_VERIFIER", "TrustAll", "SslErrorHandler.proceed", "setHostnameVerifier"], "description": "发现可能放宽证书或主机名校验的实现线索。", "recommendation": "使用系统默认 TrustManager/HostnameVerifier；调试绕过代码不得进入发布构建。", "cwe": ["CWE-295"]},
+    {"rule_id": "code.webview_file_access", "name": "WebView 文件域越权访问", "category": "webview", "severity": "high", "patterns": ["setAllowUniversalAccessFromFileURLs", "setAllowFileAccessFromFileURLs"], "description": "发现 WebView 文件 URL 跨域访问配置，可能扩大本地文件和网络资源攻击面。", "recommendation": "禁用文件 URL 通用访问；使用 WebViewAssetLoader 提供受控本地内容。", "cwe": ["CWE-749"]},
+    {"rule_id": "code.webview_debugging", "name": "WebView 调试能力", "category": "webview", "severity": "medium", "patterns": ["setWebContentsDebuggingEnabled"], "description": "发现 WebView 调试接口调用，需要确认发布版本是否受构建条件保护。", "recommendation": "仅在 debug 构建启用 WebView 调试，并在发布流水线中增加静态检查。", "cwe": ["CWE-489"]},
+    {"rule_id": "code.native_injection_hook", "name": "Native Hook/进程注入", "category": "anti_analysis", "severity": "high", "patterns": ["PTRACE_ATTACH", "/proc/%d/mem", "frida-gadget", "MSHookFunction", "DobbyHook", "inlineHook"], "description": "发现 ptrace、Hook 框架或进程内存访问线索。", "recommendation": "确认是否属于授权安全组件；对非预期注入能力进行移除、签名校验和运行时完整性监控。", "cwe": ["CWE-829"]},
+    {"rule_id": "privacy.device_identifier", "name": "设备标识采集 API", "category": "privacy", "severity": "medium", "patterns": ["getDeviceId", "getImei", "getSubscriberId", "AdvertisingIdClient", "OAID"], "description": "发现设备或广告标识采集 API，需要结合权限、调用时机和隐私政策复核。", "recommendation": "遵循最小必要原则，在取得合法授权后调用，并提供清晰用途说明和退出机制。", "cwe": []},
+    {"rule_id": "privacy.clipboard", "name": "剪贴板读取 API", "category": "privacy", "severity": "medium", "patterns": ["getPrimaryClip", "ClipboardManager"], "description": "发现剪贴板访问线索，可能接触用户复制的敏感数据。", "recommendation": "仅在用户主动操作时读取剪贴板，避免后台轮询，并在隐私说明中披露用途。", "cwe": []}
+  ]
+}

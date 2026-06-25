@@ -197,6 +197,19 @@ class ScanOrchestrator:
                 )
             self._append_section(report, section)
 
+        # Phase 4: Run dynamic scanners only when explicitly registered.
+        for scanner in self.dynamic_scanners:
+            try:
+                section = scanner.scan(ctx)
+            except Exception as e:
+                section = ScanSection(
+                    section_id=scanner.section_id,
+                    section_name=scanner.section_name,
+                    status="error",
+                    error=str(e),
+                )
+            self._append_section(report, section)
+
         # Cleanup
         if not opts.get("keep_workspace", False):
             self.workspace.clean_workspace(ws_dir)

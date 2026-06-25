@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "description": "Default App Type detection rules synced into the local database.",
+  "rules": [
+    {"app_type": "cheat_tool", "target": "file", "pattern": "assets/inject/", "is_regex": 0, "weight": 0.8, "description": "注入器目录"},
+    {"app_type": "cheat_tool", "target": "file", "pattern": "libsubstrate.so", "is_regex": 0, "weight": 0.9, "description": "Substrate Hook 框架"},
+    {"app_type": "cheat_tool", "target": "so", "pattern": "libsubstrate.so", "is_regex": 0, "weight": 0.9, "description": "Substrate Hook 框架"},
+    {"app_type": "cheat_tool", "target": "class", "pattern": "Lcom/android/speedhack", "is_regex": 0, "weight": 0.85, "description": "加速器"},
+    {"app_type": "game", "target": "file", "pattern": "libunity.so", "is_regex": 0, "weight": 0.95, "description": "Unity 引擎"},
+    {"app_type": "game", "target": "file", "pattern": "libil2cpp.so", "is_regex": 0, "weight": 0.95, "description": "Unity IL2CPP"},
+    {"app_type": "game", "target": "file", "pattern": "libcocos2d", "is_regex": 1, "weight": 0.85, "description": "Cocos2d 引擎"},
+    {"app_type": "flutter", "target": "so", "pattern": "libflutter.so", "is_regex": 0, "weight": 0.95, "description": "Flutter 引擎"},
+    {"app_type": "flutter", "target": "file", "pattern": "libflutter.so", "is_regex": 0, "weight": 0.95, "description": "Flutter 引擎"},
+    {"app_type": "react_native", "target": "so", "pattern": "libreactnativejnifb.so", "is_regex": 0, "weight": 0.85, "description": "React Native"},
+    {"app_type": "xposed", "target": "file", "pattern": "assets/xposed_init", "is_regex": 0, "weight": 0.95, "description": "Xposed 插件"},
+    {"app_type": "xposed", "target": "class", "pattern": "Lde/robv/android/xposed", "is_regex": 0, "weight": 0.9, "description": "Xposed API"},
+    {"app_type": "finance", "target": "class", "pattern": "Lokhttp3/CertificatePinner", "is_regex": 0, "weight": 0.7, "description": "SSL Pinning"},
+    {"app_type": "ecommerce", "target": "class", "pattern": "Lcom/alipay", "is_regex": 0, "weight": 0.7, "description": "支付宝支付"},
+    {"app_type": "ecommerce", "target": "class", "pattern": "Lcom/tencent/mm/opensdk", "is_regex": 0, "weight": 0.7, "description": "微信支付"},
+    {"app_type": "social", "target": "class", "pattern": "Lio/rong", "is_regex": 0, "weight": 0.7, "description": "融云 IM SDK"},
+    {"app_type": "social", "target": "class", "pattern": "Lcom/netease/nim", "is_regex": 0, "weight": 0.7, "description": "网易云信"},
+    {"app_type": "quickapp", "target": "class", "pattern": "Lorg/hapjs", "is_regex": 0, "weight": 0.8, "description": "快应用"}
+  ]
+}

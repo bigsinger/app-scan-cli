@@ -13,8 +13,18 @@ RULES_DIR_NAME = "rules"
 
 @lru_cache(maxsize=1)
 def get_rules_dir() -> Path:
-    """Root-level directory that stores project rule and feature-library JSON files."""
+    """Root-level directory that stores project rule and feature-library assets."""
     return Workspace.project_root() / RULES_DIR_NAME
+
+
+def get_rule_asset_path(filename: str) -> Path:
+    """Return a path inside the root-level rules directory."""
+    return get_rules_dir() / filename
+
+
+def get_rules_database_path() -> Path:
+    """Default SQLite rule database distributed with the project."""
+    return get_rule_asset_path("app-scan-cli.db")
 
 
 @lru_cache(maxsize=None)

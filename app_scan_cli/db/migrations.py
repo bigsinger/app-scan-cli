@@ -91,8 +91,9 @@ CREATE TABLE IF NOT EXISTS sync_metadata (
 
 def init_database(db_path: str | Path) -> sqlite3.Connection:
     """Initialize database with all tables."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path))
-    conn.executescript("PRAGMA journal_mode=WAL;")
+    conn.executescript("PRAGMA journal_mode=DELETE;")
     conn.executescript("PRAGMA foreign_keys=ON;")
     conn.executescript(SCHEMA_SQL)
     conn.commit()

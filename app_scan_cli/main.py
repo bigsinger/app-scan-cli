@@ -173,7 +173,7 @@ def init(
     tools: bool = typer.Option(True, "--tools/--no-tools", help="Download project-local tools"),
     home: Optional[str] = typer.Option(None, "--home", help="Data directory"),
 ):
-    """Initialize data directory, database, and project-local tools."""
+    """Initialize data directory, rule database, and project-local tools."""
     ws = Workspace(home) if home else _ws_default
     db_path = ws.get_db_path()
     db_existed = db_path.exists()
@@ -181,7 +181,7 @@ def init(
     conn = init_database(db_path)
     conn.close()
     db_action = "verified" if db_existed and not force else "initialized"
-    console.print(f"[green][OK] Database {db_action}:[/green] {db_path}")
+    console.print(f"[green][OK] Rule database {db_action}:[/green] {db_path}")
     console.print(f"[green][OK] Data directory:[/green] {ws.data_dir}")
 
     whitelist_path = ws.get_package_whitelist_path()
@@ -260,20 +260,24 @@ def sync(
 
 def _sync_sdk_rules(repo, ws, console):
     """Import LibChecker-Rules rules.db into local database."""
-    import sqlite3, os
+    import sqlite3
 
     console.print("[cyan]Syncing SDK rules from LibChecker-Rules...[/cyan]")
 
-    # Check local copy
-    local_rules_db = Path("/f/osopen/APKInfo/bin/tool/LibChecker-Rules-master/cloud/rules/v3/rules.db")
-    if not local_rules_db.exists():
-        console.print("[yellow][WARN] Local LibChecker-Rules not found, checking cache...[/yellow]")
-        local_rules_db = ws.get_rules_cache_dir() / "rules.db"
+    project_rules_dir = Workspace.project_root() / "rules"
+    source_candidates = [
+        project_rules_dir / "libchecker-rules.db",
+        project_rules_dir / "rules.db",
+        Path("/f/osopen/APKInfo/bin/tool/LibChecker-Rules-master/cloud/rules/v3/rules.db"),
+        ws.get_rules_cache_dir() / "rules.db",
+    ]
+    local_rules_db = next((candidate for candidate in source_candidates if candidate.exists()), None)
 
-    if not local_rules_db.exists():
-        console.print("[red][ERROR] No LibChecker-Rules database found. Place rules.db in cache/rules/[/red]")
+    if local_rules_db is None:
+        console.print("[red][ERROR] No LibChecker-Rules database found. Place libchecker-rules.db in rules/[/red]")
         console.print("[yellow]  Download from: https://github.com/LibChecker/LibChecker-Rules[/yellow]")
         return
+    console.print(f"[cyan]  Source database: {local_rules_db}[/cyan]")
 
     try:
         src_conn = sqlite3.connect(str(local_rules_db))

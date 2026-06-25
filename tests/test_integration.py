@@ -6,6 +6,7 @@ import zipfile
 from app_scan_cli.core.apk_parser import ApkParser
 from app_scan_cli.core.manifest_parser import ManifestParser
 from app_scan_cli.core.orchestrator import ScanOrchestrator
+from app_scan_cli.core.workspace import Workspace
 from app_scan_cli.config.package_whitelist import PackageWhitelist
 from app_scan_cli.db.migrations import init_database
 from app_scan_cli.db.repositories import RuleRepository
@@ -120,6 +121,18 @@ def test_database_rule_roundtrip(tmp_path: Path):
     connection.close()
 
 
+def test_default_rule_database_is_project_rule_asset():
+    db_path = Workspace().get_db_path()
+    rules_dir = Workspace.project_root() / "rules"
+
+    assert db_path == rules_dir / "app-scan-cli.db"
+    assert db_path.exists()
+    assert all(
+        item.is_file() and item.suffix in {".json", ".db"}
+        for item in rules_dir.iterdir()
+    )
+
+
 def test_all_baseline_scanners_complete_and_emit_artifacts(tmp_path: Path):
     context = build_context(tmp_path)
     sections = [scanner_class().scan(context) for scanner_class in COMMON_SCANNERS]
@@ -200,7 +213,7 @@ def test_orchestrator_aggregates_findings_iocs_and_renders_html(tmp_path: Path):
     html_path = HTMLRenderer().render(report.to_dict(), report_dir)
     html = html_path.read_text(encoding="utf-8")
 
-    assert report.schema_version == "5.6.0"
+    assert report.schema_version == "5.6.1"
     assert "cryptography" in report.sections
     assert "repackaging" in report.sections
     assert "anti_analysis_insights" in report.sections

@@ -1,6 +1,6 @@
 # app-scan-cli
 Android App Reconnaissance & Profile Analysis CLI  
-V5.6 — Managed Toolset + Root Rule Packs + Full-fidelity HTML Report + Optional adb Dynamic Analysis
+v5.6.1 — Managed Toolset + Root Rule Packs + Full-fidelity HTML Report + Optional adb Dynamic Analysis
 
 ## Install
 
@@ -11,7 +11,7 @@ pip install -e ".[dev]"
 ## Quick Start
 
 ```bash
-# Initialize data directory and download tools into ./tools
+# Initialize data directory, rules/app-scan-cli.db, and download tools into ./tools
 app-scan-cli init
 
 # Sync SDK rules from LibChecker-Rules
@@ -35,7 +35,7 @@ app-scan-cli scan sample.apk --profile cheat-analysis --profile game-security --
 | Command | Description |
 |---------|-------------|
 | `scan` | Scan APK/AAB for reconnaissance |
-| `init` | Initialize data/database and download dex2jar, Apktool, smali, jadx |
+| `init` | Initialize runtime data, rule database, and download dex2jar, Apktool, smali, jadx |
 | `sync` | Sync rules; tools update only with `--update-tools` or `--type tools` |
 | `doctor` | Check environment & tools |
 | `profile` | List/show profile definitions |
@@ -46,8 +46,10 @@ assets, secrets, cryptography/encoding, WebView, protection, app type, dynamic
 code loading, command execution, TLS bypass, Native Hook/injection, and privacy
 API indicators. Findings include evidence and remediation guidance.
 
-V5.6 keeps built-in rule and feature-library files in the root `rules/`
-directory as flat JSON files. Package-name whitelist filtering supports `*`
-wildcards; built-in Android and mainstream SDK prefixes are enabled by default,
-custom rules live in `data/config/package-whitelist.txt`, and one-off rules can
-be added per scan with `--whitelist`.
+v5.6.1 keeps built-in rule and feature-library assets in the root `rules/`
+directory as flat JSON/DB files. `rules/app-scan-cli.db` is the default
+distributed SDK/AppType rule database, so moving the project to another machine
+does not lose the shipped rule library. Package-name whitelist filtering
+supports `*` wildcards; built-in Android and mainstream SDK prefixes are enabled
+by default, custom rules live in `data/config/package-whitelist.txt`, and
+one-off rules can be added per scan with `--whitelist`.

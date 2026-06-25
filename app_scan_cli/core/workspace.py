@@ -19,7 +19,8 @@ _PROJECT_ROOT = _discover_project_root()
 class Workspace:
     """Manage scan data under project-relative directories.
     
-    Data directory: <project_root>/data/    (rules, db, cache)
+    Data directory: <project_root>/data/    (cache, runtime config, logs)
+    Rules directory: <project_root>/rules/  (built-in rule JSON and DB assets)
     Reports directory: <project_root>/reports/  (scan results)
     """
 
@@ -35,7 +36,7 @@ class Workspace:
         self._ensure_dirs()
 
     def _ensure_dirs(self):
-        for d in ["cache", "cache/temp", "cache/rules", "config", "db", "logs"]:
+        for d in ["cache", "cache/temp", "cache/rules", "config", "logs"]:
             (self.data_dir / d).mkdir(parents=True, exist_ok=True)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -55,7 +56,13 @@ class Workspace:
             shutil.rmtree(str(ws_dir))
 
     def get_db_path(self) -> Path:
-        return self.data_dir / "db" / "app-scan-cli.db"
+        if self.data_dir == _PROJECT_ROOT / "data":
+            from app_scan_cli.core.rule_assets import get_rules_database_path
+
+            return get_rules_database_path()
+        db_path = self.data_dir / "db" / "app-scan-cli.db"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        return db_path
 
     def get_config_path(self) -> Path:
         return self.data_dir / "config.yaml"

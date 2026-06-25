@@ -1,6 +1,6 @@
-# app-scan-cli SPEC v5.6：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
+# app-scan-cli SPEC v5.6.1：通用基线 + Profile 增强包的安卓 App 侦察画像与专题分析 CLI
 
-> **版本**：v5.6.0
+> **版本**：v5.6.1
 > **项目名称**：`app-scan-cli`  
 > **定位**：面向 APK / AAB / APKS / XAPK / APKM 的本地优先安卓 App 侦察画像、风险线索归因、专题 Profile 分析 CLI  
 > **核心原则**：**通用基线必扫，Profile 只做追加、加权、编排、解释，不替代通用检测**  
@@ -14,7 +14,7 @@
 
 ## 0. 文档目标
 
-本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。V5.6 在 V5.5 的图标/签名、SDK 聚合、异常结构洞察和涉诈画像基础上，继续完成规则/特征库根目录集中管理、adb 动态分析接入，以及报告原始值展示约束固化。
+本文档用于指导 AI 编程助手或开发人员构建和维护 `app-scan-cli`。v5.6.1 在 V5.5 的图标/签名、SDK 聚合、异常结构洞察和涉诈画像基础上，继续完成规则/特征库根目录集中管理、adb 动态分析接入、默认规则数据库随仓库分发，以及报告原始值展示约束固化。
 
 1. 报告目录必须支持二级、三级层级，便于查看完整扫描结构。
 2. 通用基线扫描必须足够丰富，不得因选择 Profile 而丢失基础维度。
@@ -23,10 +23,10 @@
 5. 外挂分析、游戏安全、隐私合规、金融、电商、社交、直播、Hybrid、SDK 供应链等常见 Profile 必须有明确侧重点。
 6. 每个风险或线索必须输出统一 `Finding`，并提供证据链 `Evidence`、置信度、规则 ID、来源位置、建议。
 
-### 0.1 V5.6 变更摘要
+### 0.1 v5.6.1 变更摘要
 
-- 规则与特征库集中到根目录 `rules/`，仅保留平铺 JSON 规则文件；包内不再保留散落规则数据文件。
-- 默认白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像、AppType 规则均从 `rules/*.json` 加载。
+- 规则与特征库集中到根目录 `rules/`，仅保留平铺 JSON/DB 规则资产文件；包内不再保留散落规则数据文件。
+- 默认白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像、AppType 规则均从 `rules/*.json` 加载，默认 SDK 规则库从 `rules/app-scan-cli.db` 加载。
 - `scan` 新增 `--dynamic-depth basic|standard|deep` 和 `--adb`，`--dynamic` 显式启用时通过 adb 安装、启动、采集进程、logcat、网络快照和 dumpsys。
 - HTML 报告新增“动态分析 / adb 运行时采集”版块，动态日志、网络快照和 dumpsys 使用相对路径附件。
 - 报告来源名移除旧版带星号语义，改为 `DEX 字符串池`、`Native 字符串池`，避免被理解为文件名脱敏。
@@ -209,7 +209,7 @@ reports/<scan_id>/
 
 ```json
 {
-  "schema_version": "5.6.0",
+  "schema_version": "5.6.1",
   "meta": {},
   "target": {},
   "scan_plan": {},
@@ -429,7 +429,8 @@ rules/
 ├── code_security_rules.json
 ├── repackaging_rules.json
 ├── fraud_risk_rules.json
-└── app_type_rules.json
+├── app_type_rules.json
+└── app-scan-cli.db
 ```
 
 ### 5.2 扫描上下文模型
@@ -550,7 +551,7 @@ class ScanContext:
 
 ## 7. 通用基线扫描体系
 
-通用基线是所有 Profile 的公共基础，必须默认执行。V5.6 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、加固、异常结构、二次打包、网络、加解密、敏感信息、WebView、保护、App 类型、代码安全能力和涉诈/灰产风险画像等维度，并加强报告可复核性、白名单降噪能力、SDK 聚合降噪、动态分析和对反分析样本的识别。
+通用基线是所有 Profile 的公共基础，必须默认执行。v5.6.1 延续身份、签名、Manifest、权限、组件、文件、DEX、Native、SDK、加固、异常结构、二次打包、网络、加解密、敏感信息、WebView、保护、App 类型、代码安全能力和涉诈/灰产风险画像等维度，并加强报告可复核性、白名单降噪能力、SDK 聚合降噪、动态分析和对反分析样本的识别。
 
 ### 7.1 基础身份画像 `basic_identity`
 
@@ -1152,7 +1153,7 @@ python -m app_scan_cli.main sdk-rules import sdk-rules.json --clear
 ```yaml
 profile_id: cheat-analysis
 name: 外挂 / 修改器 / 破解包分析
-version: 5.6.0
+version: 5.6.1
 description: 面向游戏外挂、破解包、辅助工具、脚本自动化样本的专题分析 Profile。
 base_required: true
 app_type_hints:
@@ -1548,12 +1549,12 @@ Profile 特别 Finding：
 
 ### 12.0 根目录规则文件约束
 
-V5.6 当前实现采用“根目录平铺规则 JSON + 本地数据库 SDK 规则”的组合：
+v5.6.1 当前实现采用“根目录平铺规则 JSON + 随仓库分发的 SQLite 规则库”的组合：
 
-- 根目录 `rules/` 只允许放规则/特征库 JSON 文件，不放 Python 代码、缓存、工具、报告或子目录。
-- 扫描器通过 `app_scan_cli/core/rule_assets.py` 加载 `rules/*.json`，不得在扫描器中继续堆放大块内置规则常量。
-- 当前根目录规则文件包括默认包名白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像和 AppType。
-- SDK 规则编辑器导出的用户规则仍通过 `sdk-rules import` 导入本地数据库；根目录内置规则和数据库扩展规则合并执行。
+- 根目录 `rules/` 只允许放规则/特征库 JSON/DB 文件，不放 Python 代码、缓存、工具、报告、真实样本或子目录。
+- 扫描器通过 `app_scan_cli/core/rule_assets.py` 加载 `rules/*.json` 和 `rules/app-scan-cli.db`，不得在扫描器中继续堆放大块内置规则常量。
+- 当前根目录规则资产包括默认包名白名单、官方 SDK 前缀、内置 SDK、加固、加解密、代码安全、二次打包、涉诈画像、AppType 和默认 SDK 规则数据库。
+- SDK 规则编辑器导出的用户规则通过 `sdk-rules import` 导入默认数据库；根目录内置 JSON 规则和数据库扩展规则合并执行，并随仓库提交。
 - 规则改动必须同步更新 `doc/维护文档.md`、`doc/使用说明.md` 或本 SPEC 中对应说明，并补充至少一次扫描或单元测试验证。
 
 ### 12.1 规则表总览
@@ -1634,7 +1635,7 @@ CREATE TABLE rule_patterns (
 ### 13.1 数据库文件
 
 ```text
-~/.app-scan-cli/app-scan-cli.db
+rules/app-scan-cli.db
 ```
 
 ### 13.2 扫描任务表
@@ -1940,7 +1941,7 @@ tests/fixtures/
 4. Finding/Evidence 模型。
 5. Profile 机制基础版。
 6. `app-recon`、`cheat-analysis`、`privacy-compliance` 三个 Profile。
-7. JSON + HTML V5.6 报告；检测结果项在 HTML 中直接展示，只有全量字符串、动态日志、dumpsys 等大体量原始集合使用相对路径附件。
+7. JSON + HTML v5.6.1 报告；检测结果项在 HTML 中直接展示，只有全量字符串、动态日志、dumpsys 等大体量原始集合使用相对路径附件。
 8. 测试样本与验收。
 
 ### 18.2 P1
@@ -1977,13 +1978,13 @@ tests/fixtures/
 10. 每个 High/Critical Finding 必须包含 evidence。
 11. 每次功能修改必须同步升级 `app_scan_cli/__init__.py`、`pyproject.toml` 和报告 schema 版本。
 12. 每次行为变化必须同步更新 `doc/app-scan-cli_SPEC.md` 与相关原型。
-13. 完成验证后自动提交 Git；下载的 `tools/`、扫描报告、数据库和规则缓存不得进入提交。
+13. 完成验证后自动提交 Git；下载的 `tools/`、扫描报告、`data/` 运行缓存和真实样本不得进入提交；`rules/app-scan-cli.db` 作为规则库必须随规则变更提交。
 
 ---
 
-## 20. V5.6 设计结论
+## 20. v5.6.1 设计结论
 
-V5.6 的核心是：
+v5.6.1 的核心是：
 
 ```text
 完整通用基线能力
